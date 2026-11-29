@@ -3,6 +3,10 @@ export const systemCategories = {
 		path: "tjänster/cpu-servrar",
 		topic: "tjänster",
 	},
+	"server": {
+		path: "rootmanualen/machiner",
+		topic: "machiner",
+	},
 } as const;
 
 export type SystemCategory = keyof typeof systemCategories;
