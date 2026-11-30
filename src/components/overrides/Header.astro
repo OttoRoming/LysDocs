@@ -69,14 +69,14 @@ a {
 	white-space: nowrap;
 	padding-inline: 0.4em;
 
+	&:hover {
+		color: var(--sl-color-gray-2);
+	}
+
 	:root[data-theme="dark"] & {
 		font-weight: 600;
 	}
 }
-/*
-.search-container {
-    flex-grow: 1;
-}*/
 
 a.starlight-sidebar-topics-current {
 	font-weight: 600;
@@ -97,9 +97,6 @@ a.starlight-sidebar-topics-current {
 		1px 0 0 0 var(--box-shadow-color);
 }
 
-a:hover {
-	color: var(--sl-color-gray-2);
-}
 :root[data-theme="light"] {
 	.header a:hover {
 		color: var(--sl-color-gray-3);
