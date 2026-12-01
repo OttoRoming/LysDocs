@@ -8,7 +8,8 @@
 			"@components": ["./src/components"],
 			"@components/*": ["./src/components/*"],
 			"@content/*": ["./src/content/*"],
-			"@styles/*": ["./src/styles/*"]
+			"@styles/*": ["./src/styles/*"],
+			"@lib/*": ["./src/lib/*"]
 		}
 	}
 }

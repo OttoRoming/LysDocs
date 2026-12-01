@@ -1,6 +1,6 @@
 ---
-import { getCollection } from "astro:content";
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
+import { getSystems } from "@lib/systems";
 import type { System } from "../content.config";
 
 interface Props {
@@ -9,13 +9,7 @@ interface Props {
 
 const { filter } = Astro.props;
 const collator = new Intl.Collator("sv", { sensitivity: "base" });
-
-const systems = (await getCollection("docs"))
-	.flatMap((entry) => {
-		const system = entry.data.system;
-		if (!system) return [];
-		return [{ entry, system }];
-	})
+const systems = (await getSystems())
 	.filter(({ system }) => (filter ? filter(system) : true))
 	.sort((a, b) => collator.compare(a.entry.data.title, b.entry.data.title));
 
