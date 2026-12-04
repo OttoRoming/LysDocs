@@ -12,7 +12,7 @@ const hostnames = (await getSystems())
 		["xenofarm", "cpu-server", "arbetsstation"].includes(system.category),
 	)
 	.map(({ metadata }) => metadata.get("hostname")?.value)
-    .filter((v) => v !== undefined)
+	.filter((v) => v !== undefined)
 	.sort();
 
 const config = `Host ${hostnames.join(" ")}

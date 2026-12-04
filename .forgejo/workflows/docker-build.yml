@@ -18,4 +18,3 @@ jobs:
         env:
           NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
         run: docker build --secret id=NETBOX_TOKEN,env=NETBOX_TOKEN .
-
