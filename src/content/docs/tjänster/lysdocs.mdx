@@ -97,19 +97,39 @@ systemets metadata och det uppskattas om man dokumenterar sina system så
 utförligt som möjligt. Schemat för `system` objektet definieras i
 `src/content.config.ts`.
 
-| Nyckel         | Beskrivning                                 |
-| -------------- | ------------------------------------------- |
-| os             | Operativsystem                              |
-| arch           | Arkitektur                                  |
-| model          | Modell                                      |
-| cpu            | Processor                                   |
-| ram            | Mängd och typ av minne (tex. `128 GB DDR4`) |
-| gpu            | Grafikkort                                  |
-| placement      | Placering, rum och rack                     |
-| namedAfter     | Namngiven efter                             |
-| admin          | Ansvarig root                               |
-| sshFingerprint | PGP signerat SSH fingeravtryck              |
-| category       | Systemets kategori                          |
+| Nyckel            | Beskrivning                                 |
+| ----------------- | ------------------------------------------- |
+| hostname[^1]      | Värdnamn                                    |
+| os                | Operativsystem                              |
+| arch              | Arkitektur                                  |
+| model[^2]         | Modell                                      |
+| cpu               | Processor                                   |
+| ram               | Mängd och typ av minne (tex. `128 GB DDR4`) |
+| gpu               | Grafikkort                                  |
+| placement[^2]     | Placering, rum och rack                     |
+| coolingMethod[^2] | Kylsystem                                   |
+| airflow[^2]       | Luftflöde                                   |
+| namedAfter        | Namngiven efter                             |
+| admin             | Ansvarig root                               |
+| sshFingerprint    | PGP signerat SSH fingeravtryck              |
+| category[^1]      | Systemets kategori                          |
+
+[^1]: Obligatoriskt fält
+[^2]: Hämtas primärt från netbox API, bör i regel inte definieras på LysDocs
+
+#### Netbox
+
+Viss metadata skrapas från Lysators Netbox och kräver därför en API nyckel. Om
+den ej anges hämtar LysDocs ej metadatan. För att sätta upp LysDocs med Netbox
+integration lokalt
+
+<Steps>
+
+    1. Hämta en api nyckel från https://netbox.lysator.liu.se/user/api-tokens/
+    2. Kopiera `.env.sample` till `.env`
+    3. Klistra in nyckeln i `NETBOX_TOKEN` variabeln (inklusive Bearer delen)
+
+</Steps>
 
 #### Kategorier
 

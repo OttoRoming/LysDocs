@@ -21,6 +21,7 @@
 		"@astrojs/check": "^0.9.10",
 		"@astrojs/starlight": "^0.43.0",
 		"astro": "^7.2.10",
+		"ky": "^2.2.0",
 		"sharp": "^0.35.3",
 		"starlight-auto-sidebar": "^0.4.1",
 		"starlight-git-contributors": "^0.2.1",

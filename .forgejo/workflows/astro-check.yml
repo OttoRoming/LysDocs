@@ -28,4 +28,6 @@ jobs:
         run: npm ci
 
       - name: Run Astro check
+        env:
+          NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
         run: npm run check:astro

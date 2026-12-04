@@ -1,36 +1,26 @@
 ---
 import type { CollectionEntry } from "astro:content";
 import { Code } from "@astrojs/starlight/components";
+import { getSystemMetadata } from "@lib/systems";
 
 interface Props {
 	data: CollectionEntry<"docs">["data"];
 }
 
 const { data } = Astro.props;
-const { system } = data;
+const { title, system } = data;
 const sshFingerprint = system?.sshFingerprint;
 
-const details = new Map<string, string | undefined>([
-	["Operativsystem", system?.os],
-	["Arkitektur", system?.arch],
-	["Modell", system?.model],
-	["Processor", system?.cpu],
-	["Minne", system?.ram],
-	["Grafikkort", system?.gpu],
-	["Placering", system?.placement],
-	["Namngiven efter", system?.namedAfter],
-	["Ansvarig root", system?.admin],
-]);
-
-const hasDetails = details.values().some((v) => v);
+const metadata = await getSystemMetadata(title);
+const hasMetadata = metadata?.values().some((v) => v);
 ---
 
-{hasDetails || sshFingerprint ? (
+{hasMetadata || sshFingerprint ? (
 	<div class="sl-markdown-content">
-		{hasDetails ? (
+		{hasMetadata ? (
 			<table>
 				<tbody>
-					{details.entries().map(([label, value]) =>
+					{metadata?.values().map(({ label, value }) =>
 						value ? (
 							<tr>
 								<th scope="row">{label}</th>

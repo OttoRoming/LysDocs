@@ -8,7 +8,8 @@ COPY package*.json ./
 RUN npm ci
 
 COPY --exclude=httpd.conf . .
-RUN npm run build
+RUN --mount=type=secret,id=NETBOX_TOKEN,env=NETBOX_TOKEN \
+    npm run build
 
 FROM busybox:1-musl@sha256:80e38f9a1b39188b8bdb28879178edb322a4402b081a9aedda1924609decd6f6 AS runner
 

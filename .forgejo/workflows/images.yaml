@@ -38,3 +38,5 @@ jobs:
           tags: |
             forge.lysator.liu.se/lysdocs/lysdocs/lysdocs:latest
             forge.lysator.liu.se/lysdocs/lysdocs/lysdocs:${{ forgejo.sha }}
+        secret-envs:
+          NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
