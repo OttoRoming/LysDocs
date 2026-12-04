@@ -9,8 +9,8 @@ export function netboxDevicesLoader(options: { base_url: string }) {
 		load: async ({ store, logger, parseData }) => {
 			store.clear();
 
-			const auth_header = import.meta.env.NETBOX_TOKEN;
-			if (auth_header === undefined) {
+			const auth_header = import.meta.env.NETBOX_TOKEN?.trim();
+			if (!auth_header) {
 				logger.warn("No NETBOX_TOKEN set, skipping fetching from nextbox api");
 				return;
 			}
