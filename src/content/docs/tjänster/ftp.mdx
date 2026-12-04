@@ -26,9 +26,7 @@ på olika operativsystem för att använda Lysator FTP.
 ersätt `[GREN]` med till exempel `v3.24` eller `edge`. Testing repostitoryt
 finns endast tillgängligt på `edge` grenen
 
-i `/etc/apk/repositories`
-
-```txt
+```txt title="/etc/apk/repositories" "[GREN]"
 https://ftp.lysator.liu.se/pub/alpine/[GREN]/main
 https://ftp.lysator.liu.se/pub/alpine/[GREN]/community
 @testing https://ftp.lysator.liu.se/pub/alpine/edge/testing
@@ -46,9 +44,7 @@ Aktivera `ftp.lysator.liu.se`
 
 ### Arch Linux
 
-i `/etc/pacman.d/mirrorlist`
-
-```txt
+```txt title="/etc/pacman.d/mirrorlist"
 Server = https://ftp.lysator.liu.se/pub/archlinux/$repo/os/$arch
 ```
 
@@ -56,9 +52,7 @@ Server = https://ftp.lysator.liu.se/pub/archlinux/$repo/os/$arch
 
 ersätt `[UTGÅVA]` med till exempel `trixie`.
 
-i `/etc/apt/sources.list`
-
-```txt
+```txt title="/etc/apt/sources.list" "[UTGÅVA]"
 deb http://ftp.lysator.liu.se/debian/ [UTGÅVA] main non-free-firmware non-free
 deb-src http://ftp.lysator.liu.se/debian/ [UTGÅVA] main non-free-firmware non-free
 
@@ -71,7 +65,7 @@ deb-src http://ftp.lysator.liu.se/debian/ [UTGÅVA]-updates main non-free-firmwa
 
 ### Gentoo Linux
 
-Installera och kör kommandoradsprogrammet `mirrorselect`
+Installera och kör `mirrorselect`
 
 ```bash
 emerge app-portage/mirrorselect
