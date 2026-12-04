@@ -1,0 +1,21 @@
+---
+import { getSystems } from "@lib/systems";
+import type { System } from "../content.config";
+import { Code } from "@astrojs/starlight/components";
+
+interface Props {
+	filter?: (value: System) => boolean;
+}
+
+const hostnames = (await getSystems())
+    .filter(({ system }) => (["xenofarm", "cpu-server", "arbetsstation"].includes(system.category)))
+    .map(({entry}) => entry.data.title)
+	.sort();
+
+const config = `Host ${hostnames.join(" ")}
+HostName %h.lysator.liu.se
+User [LYSATOR NICK]`;
+---
+
+<Code lang="ssh-config" title="~/.ssh/config" code={config} />
+
