@@ -1,0 +1,21 @@
+name: Docker Build
+
+"on":
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: docker
+    container:
+      image: forge.lysator.liu.se/kindergarten/runners/alpine-docker:latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build image
+        env:
+          NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
+        run: docker build --secret id=NETBOX_TOKEN,env=NETBOX_TOKEN .
+
