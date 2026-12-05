@@ -1,0 +1,191 @@
+---
+title: Sieve
+sidebar:
+  order: 100
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Sieve är, till skilnad från procmail, inget självständigt program. Istället
+implementeras det av en utökning till Dovecot, vilket är en del av mailservern
+Lysator använder.
+
+I denna artikel refererar vi mycket till "din mailkatalog", eller mappen `~/`.
+Dessa är __inte__ `/home/$USER/`, utan `/var/mail/$USER/`.
+
+Börja med att omdirigera din mail via `dovecot-lda`, som är ett program Dovecot
+kan använda för att köra sieve-skript. Det görs genom att skapa/redigera
+filen `~/.forward`. Filen ska ha följande innehåll, inklusive pipe och
+citationstecken.
+```sh
+| '/usr/lib/dovecot/dovecot-lda'
+```
+Sätt den också till att enbart vara skrivbar för dig själv. Båda kan göras
+med följande:
+```sh
+echo "| '/usr/lib/dovecot/dovecot-lda'" > /var/mail/$USER/.forward
+chmod 644 /var/mail/$USER/.forward
+```
+Uttrycket `$USER` ersätts automatiskt av skalet till ditt användarnamn, så du
+kan köra kommandona ovan utan att ändra dem.
+
+<Aside type="note" title="Använder du redan `.forward` för vidarebefordring?">
+    Om du redan använder din `.forward` för att vidarebefodra post och vill
+    fortsätta med detta ser du till att din forward-instruktion ligger på en
+    egen rad i filen.
+</Aside>
+
+# Skapa sieve-skript
+Vi omdirigerar nu mailen via `dovecot-lda`, men inga filter kommer köras om vi
+inte sätter valida sieve-skript på rätt plats. 
+
+<Steps>
+
+1. Gå till din mailkatalog:
+   ```sh
+   cd /var/mail/$USER
+   ``` 
+2. Servern är konfigurerad till att leta efter skript i `~/sieve/`, så skapa den mappen:
+   ```sh
+   mkdir ./sieve
+   ```
+3. Skapa ett huvudskript (som kan vara tomt tills vidare) och markera det som
+   aktivt genom att symlänka det till `~/.dovecot.sieve`.
+   ```sh
+   touch ./sieve/main.sieve
+   ln -s sieve/main.sieve .dovecot.sieve
+   ```
+   Dovecot är konfigurerad till att köra det skript som pekas ut av
+   `~/.dovecot.sieve` --- man kan faktiskt sätta sitt huvudskript där direkt ---
+   men länken låter oss trivialt byta vårt huvudskript senare (exempelvis för
+   att experimentera). Det låter oss också sätta flera skript i `~/sieve/` och
+   inkludera dem från huvudskriptet.
+
+</Steps>
+
+Sieve är nu igång. Det tomma skriptet kommer bara lägga alla mail du får i din
+vanliga inkorg, `INBOX`. Instruktionerna nedan visar dig hur du kan justera
+detta för att filtrera bort spam eller sortera din mail i kataloger.
+
+# Ett första test-skript
+Vi kommer skapa ett skript som sätter all mail adresserad till
+`$USER+test@lysator.liu.se` i katalogen `INBOX.Test`.
+
+<Aside type="note" title="Beteckning av kataloger">
+  Sieve (och många andra mail-program) betecknar underkataloger med `.`. Vad
+  på Linux skulle vara `INBOX/Test` blir `INBOX.Test`. Inkorgen betecknas
+  traditionellt `INBOX`.
+</Aside>
+
+<Steps>
+  
+  1. Skapa katalogen `INBOX.Test`. Detta kan enklast göras via
+     [webmail](/tjänster/kommunikation/elektronisk-post-på-lysatorvis/#webmail)
+     under _Settings_ > _Folders_ > _Create_. Se till att den ligger inuti din
+     _Inbox_-katalog. **Glöm inte heller att aktivera den efteråt, annars kommer
+     den inte synas i mailvyn!**
+     ![Roundcube-inställningarna under Settings > Folders med inkorgens
+     kataloger och reglage för att aktivera dem.](./roundcube_directories.png)
+  2. Skapa filen `~/sieve/test.sieve` och redigera dess innehåll till:
+     ```sieve
+     require "fileinto";
+     if address :is "to" "$USER+test@lysator.liu.se" {
+       fileinto "INBOX.Test";
+       stop;
+     }
+     ```
+     `stop`-direktivet är viktigt. Utan det går programmet vidare och sätter
+     också mailet i `INBOX`. **Glöm inte att redigera `$USER` till ditt
+     användarnamn. Sieve beter sig inte som skalet.**
+  3. Inkludera `test.sieve` i huvudskriptet (`~/sieve/main.sieve`) enligt
+     följande:
+      ```sieve
+      require "include";
+
+      include :personal "test";
+      ```
+</Steps>
+
+Nu kan du äntligen testa filtret! Skicka ett mail till dig själv med
+`$USER+test@lysator.liu.se` som adress. Detta kan enklast göras från
+en Lysatormaskin:
+```sh
+echo "Test" | mail -s "Test" $USER+test@lysator.liu.se
+```
+Om du gjort allt rätt ska mailet enbart komma till `INBOX.Test`.
+  
+När du med ovanstående test klargjort att sieve fungerar kan du kommentera
+bort den rad i ditt huvudskript som inkluderar test-filtret. Kommentering sker
+genom att placera tecknet `#` i början av raden:
+```sieve
+require "include";
+
+# include :personal "test";
+```
+
+Sieve är mycket kraftfullt. Vi rekomenderar läsaren att ta del av Dovecots
+[lista av exempelskript](https://doc.dovecot.org/main/howto/sieve.html). Nedan
+följer en rad exempel som är specifika till eller relevanta för Lysator.
+
+# Spamfilter
+Här är en regel som filtrerar bort väldigt mycket spam som annars släpps igenom
+på Lysators servrar. Läs kommentarerna i koden samt stycket under för att lära
+dig om varför det fungerar.
+
+Du kan ändra `fileinto`-direktivet till `discard` för att ta bort spammarkerade
+mail automatiskt, men smidigast är att matcha katalogen med din e-postklients
+"skräpkorg". För webmail (som kör Roundcube) är det `Junk`.
+```sieve
+require ["fileinto", "regex"];
+
+# SFV is Spam Filtering Verdict.
+# SPM - Spam
+# SKS - Marked as spam before filtering
+# SKB - Blocked server/domain
+if header :regex "X-Forefront-Antispam-Report" "SFV:(SPM|SKS|SKB)([; ]|$)" {
+    fileinto "Junk";
+    stop;
+}
+```
+## Varför fungerar regeln ovan?
+Lysators e-post ligger bakom LiU, som tillhandahåller ett spamfilter. När mail
+passerar LiU läggs en rapport till i headern `X-Forefront-Antispam-Report`.
+Headern är strukturerad som semikolonseparerade värden. Exakt vad dessa värden
+betyder går att läsa
+[här](https://learn.microsoft.com/en-us/defender-office-365/message-headers-eop-mdo),
+men troligtvis vill du använda `SFV` enligt exemplet ovan.
+
+## Filter för engångsaddresser
+Man kan sätta upp regel för att automatiskt skapa kataloger beroende på vilken
+[user-domän](/tjänster/kommunikation/elektronisk-post-på-lysatorvis/extra-adresser/)
+mailet skickades till. Så här kan det se ut:
+```sieve
+require ["variables", "fileinto", "envelope", "subaddress", "mailbox"];
+
+if envelope :matches :detail "to" "*" {
+    # Ta bort :create om du bara vill tillåta existerande kataloger. Då kommer
+    # mail till nya domäner skickas till INBOX.
+    fileinto :create "INBOX.${1}";
+    stop;
+}
+```
+
+Exemplet är taget
+[härifrån](https://doc.dovecot.org/main/howto/sieve.html#emulating-lmtp-save-to-detail-mailbox-yes).
+
+### Exempel för rootgruppen
+rootgruppen får _mycket_ e-post. För att lägga allt som sänds till
+`root[+alias]@lysator.liu.se` i mappen `INBOX.Root`, skapa följande regel:
+```sieve
+require ["envelope", "fileinto", "subaddress"];
+
+# Messages addressed to root[+anything]@lysator.liu.se
+if envelope :user "to" "root"
+{
+    fileinto "INBOX.Root";
+    stop;
+}
+```
+`subaddress`-utökningen låter sieve matcha mot användaren, `:user`, eller
+aliaset, `:detail`. Om du vill ha en specifik mapp till något `root`-alias kan
+du lägga till godtyckliga interna if-satser.
