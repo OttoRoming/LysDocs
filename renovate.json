@@ -3,7 +3,8 @@
 	"extends": [
 		"config:recommended",
 		":timezone(Europe/Stockholm)",
-		"helpers:pinGitHubActionDigests"
+		"helpers:pinGitHubActionDigests",
+		"customManagers:biomeVersions"
 	],
 	"minimumReleaseAge": "1 day",
 	"osvVulnerabilityAlerts": true,
