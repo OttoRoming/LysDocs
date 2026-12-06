@@ -1,23 +1,29 @@
 ---
 import type { CollectionEntry } from "astro:content";
-import { Code } from "@astrojs/starlight/components";
-import { getSystemMetadata } from "@lib/systems";
+import { getCollection } from "astro:content";
+import { Code, LinkCard } from "@astrojs/starlight/components";
+import { getSystemMetadata, type SystemMetadata } from "@lib/systems";
 
 interface Props {
 	data: CollectionEntry<"docs">["data"];
 }
 
 const { data } = Astro.props;
-const { title, system } = data;
-const sshFingerprint = system?.sshFingerprint;
+const sshFingerprint = data.system?.sshFingerprint;
 
-const metadata = await getSystemMetadata(title);
-const hasMetadata = metadata?.values().some((v) => v);
+let metadata: SystemMetadata | undefined;
+if (data.system) {
+	metadata = await getSystemMetadata(data.system.hostname);
+}
+
+const netboxUrl = (await getCollection("netboxDevices")).find(
+	(device) => device.data.name === data.system?.hostname,
+)?.data.display_url;
 ---
 
-{hasMetadata || sshFingerprint ? (
+{metadata || sshFingerprint ? (
 	<div class="sl-markdown-content">
-		{hasMetadata ? (
+		{metadata ? (
 			<table>
 				<tbody>
 					{metadata?.values().map(({ label, value }) =>
@@ -31,6 +37,9 @@ const hasMetadata = metadata?.values().some((v) => v);
 				</tbody>
 			</table>
 		) : null}
+
+		{netboxUrl ? <LinkCard title="Netbox" href={netboxUrl} /> : null}
+
 		{sshFingerprint && (
 			<details>
 				<summary>SSH-fingeravtryck</summary>

@@ -10,24 +10,21 @@ export type SystemWithMetadata = {
 };
 
 export async function getSystemMetadata(
-	name: string,
+	hostname: string,
 ): Promise<SystemMetadata | undefined> {
 	const [docs, netboxDevices] = await Promise.all([
 		getCollection("docs"),
 		getCollection("netboxDevices"),
 	]);
 
-	const normalizedName = name.toLowerCase();
-	const entry = docs.find(
-		(doc) =>
-			doc.data.system !== undefined &&
-			doc.data.title.toLowerCase() === normalizedName,
-	);
+	const entry = docs.find((doc) => doc.data.system?.hostname === hostname);
 	const system = entry?.data.system;
-	if (!system) return undefined;
+	if (!system) {
+		return undefined;
+	}
 
 	const netboxData = netboxDevices.find(
-		(device) => device.data.name === normalizedName,
+		(device) => device.data.name === hostname,
 	)?.data;
 
 	const unfilteredMetadata = new Map<
