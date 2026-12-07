@@ -101,14 +101,14 @@ fungerar.
 
 Du kan ändra målkatalogen till `/dev/null` för att ta bort spammarkerade mail
 automatiskt, men smidigast är att matcha katalogen med din e-postklients
-"skräpkorg". För webmail (som kör Roundcube) är det `Junk`.
+"skräpkorg". För webmail (som kör Roundcube) är det `Trash`.
 
 ```procmail
 # SCL, Spam Confidence Level: number between -1 and 9.  5 and  above
 # are spam.  -1 means white-listed.
 :0 :
 * ^X-Forefront-Antispam-Report:.*[ ;,]SCL: *([5-9]|[1-9][0-9])
-.Junk/       
+.Trash/       
 
 # SFV values:
 #  - "NSPM":  Non-spam
@@ -116,7 +116,7 @@ automatiskt, men smidigast är att matcha katalogen med din e-postklients
 #  - "SKB":   A central rule blocking e.g. sender or domain
 :0 :
 * ^X-Forefront-Antispam-Report:.*[ ;,]SFV: *(SPM|SKB)($|[^A-Za-z0-9_---])
-.Junk/
+.Trash/
 ```
 
 <Aside type="note" title="Se nya kataloger i Roundcube!">

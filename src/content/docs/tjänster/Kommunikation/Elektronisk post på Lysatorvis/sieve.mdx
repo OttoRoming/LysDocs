@@ -144,7 +144,7 @@ dig om varför det fungerar.
 
 Du kan ändra `fileinto`-direktivet till `discard` för att ta bort spammarkerade
 mail automatiskt, men smidigast är att matcha katalogen med din e-postklients
-"skräpkorg". För webmail (som kör Roundcube) är det `Junk`.
+"skräpkorg". För webmail (som kör Roundcube) är det `Trash`.
 
 ```sieve
 require ["fileinto", "regex"];
@@ -154,7 +154,7 @@ require ["fileinto", "regex"];
 # SKS - Marked as spam before filtering
 # SKB - Blocked server/domain
 if header :regex "X-Forefront-Antispam-Report" "SFV:(SPM|SKS|SKB)([; ]|$)" {
-    fileinto "Junk";
+    fileinto "Trash";
     stop;
 }
 ```
