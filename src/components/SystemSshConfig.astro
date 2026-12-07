@@ -16,8 +16,8 @@ const hostnames = (await getSystems())
 	.sort();
 
 const config = `Host ${hostnames.join(" ")}
-HostName %h.lysator.liu.se
-User [LYSATOR NICK]`;
+    HostName %h.lysator.liu.se
+    User [LYSATOR NICK]`;
 ---
 
 <Code lang="ssh-config" title="~/.ssh/config" code={config} />
