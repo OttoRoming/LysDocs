@@ -1,0 +1,85 @@
+---
+title: Roothantering
+---
+
+import { Aside, Steps } from "@astrojs/starlight/components";
+
+## Skapa ny root
+
+<Steps>
+
+1. Logga in på [trocca](https://trocca.ad.lysator.liu.se) i webläsaren (OBS. Du
+   måste vara uppkopplad på Lysators nät. Se proxy guide)
+   - Lägg till användaren i Usergroups `lysroot`.
+   - Lägg till i Netgroup `roots`.
+
+2. Lägg till i [e-postaliaset](/rootmanualen/tjänster/e-post/ändra-epostalias)
+   `root`.
+
+3. Lägg till i roots och admin på Gitlab.
+
+4. Instruera om kortaccess till BAR.
+
+5. Lägg till i rootpassrepot.
+
+   På den nya Rootens sida:
+   <Steps>
+
+   1. Generera en gpg-nyckel med ett **BRA** och **STARKT** lösenord, och
+      ladda upp den till nyckelservern:
+      ```sh
+      gpg --full-gen-key
+      gpg --keyserver keyserver.ubuntu.com --send-keys $FINGERAVTRYCK
+      ```
+   2. Hämta ner den existerande Rootens nyckel, signera den, och ladda upp den igen:
+      ```sh
+      gpg --keyserver keyserver.ubuntu.com --recv-keys $ROOTENS_FINGERAVTRYCK
+      gpg --sign-key $ROOTENS_FINGERAVTRYCK
+      gpg --keyserver keyserver.ubuntu.com --send-keys $ROOTENS_FINGERAVTRYCK
+      ```
+   3. När den gamla rooten signerat om git-repot, klona ner det:
+      ```sh
+      git clone git@git.lysator.liu.se:roots/pass-repo
+      ```
+
+   </Steps>
+
+   På den existerande Rootens sida:
+   <Steps>
+   1. Hämta ner den nya Rootens nyckel, signera den, och ladda upp den igen.
+      ```sh
+      gpg --keyserver keyserver.ubuntu.com --recv-keys $FINGERAVTRYCK
+      gpg --sign-key $FINGERAVTRYCK
+      gpg --keyserver keyserver.ubuntu.com --send-keys $FINGERAVTRYCK
+      ```
+   2. Vänta på att nyckelservern synkar (Om ni inte orkar vänta: lös det)
+   3. Lägg till nya rootens fingeravtryck i pass-repots `.gpg-id`.
+   4. Kryptera om pass-repot och tryck upp det på gitlab:
+      ```sh
+      cat .gpg-id | PASSWORD_STORE_DIR=./ xargs pass init
+      git commit -am "Lägger till root $NICK"
+      git push
+      ```
+   </Steps>
+
+6. Bjud in till root-mötet i LysKOM.
+   - Tipsa om Rekommenderade LysKOM-möten för rötter.
+</Steps>
+
+## Ta bort root (Otestat)
+
+**Informationen på datorhandboken var utdaterad, så ett försök har gjorts för
+att modernisera. Komplettera gärna när en root faktiskt behöver tas bort.**
+<Steps>
+
+1. Ta bort ur gruppen `lysroot`.
+2. Ta bort ur netgroup `root`.
+3. Ta bort från root och admin på Gitlab.
+4. Ta bort kortaccess från BAR.
+5. Ta bort från [e-postaliaset](/rootmanualen/tjänster/e-post/ändra-epostalias) `root`.
+6. Avsluta medlemsskap i root-mötet på LysKOM.
+7. Ta bort den gamle rootens fingeravtryck från `.gpg-id` i pass-repot och
+   kryptera om det. **Den gamle rooten kommer fortfarande kunna avkryptera sin
+   gamla version av repot, så rotera samtliga lösenord ifall detta behövs.**
+
+</Steps>

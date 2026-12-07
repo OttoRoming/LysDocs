@@ -1,28 +1,27 @@
 ---
 title: Global vidarebefordring
+sidebar:
+  order: 2
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
 <Aside type="caution" title="Inget sparas vid vidarebefordring">
-      E-post kommer inte längre sparas på lysators mailserver om vidarebefordring sätts upp.
+      E-post kommer inte längre sparas på lysators mailserver om
+      vidarebefordring sätts upp.
 </Aside>
 
 Om du vill att din e-post ska vidarebefordras till någon annan brevlåda
-(exempelvis din studentmail eller annat) så måste du redigera din `.forward` i
+(exempelvis din studentmail eller annat) så måste du redigera filen `.forward` i
 din mail-mapp.
 
 För att vidarebefordra mail skriver du enkelt in adressen till den brevlåda du
 vill ha e-posten levererad till och sparar filen.
 
-`.forward` kan även skicka vidare e-post till andra ställen också, men bör
-endast användas för mailsorteringsprogrammet `procmail` som bland annat kan
-användas för att filtrera bort spam-mail.
+`.forward` kan även skicka vidare e-post till andra ställen, men
+bör då endast användas för mailsorteringsprogram och spamfilter.
+**Använd inte `.forward` i detta syfte innan du läst vår
+[artikel](/tjänster/kommunikation/elektronisk-post-på-lysatorvis/regler-och-spamfilter)
+om detta!**
 
-<Aside type="danger" title="endast procmail">
-    INGA EGNA KOMMANDON, PERL-HACK, EGENINSTALLERAD PROGRAMVARA ELLER LIKNANDE FÅR KÖRAS PÅ MAILSERVERN.
-
-    DET ÄR INTE TILLÅTET ATT LÅTA PROCMAIL ELLER MAILDROP EXEKEVERA ANDRA KOMMANDON. ENBART INBYGGD FILTERFUNKTIONALITET FÅR ANVÄNDAS!
-</Aside>
-
-Exempel på hur du använder `procmail` finner du i nästa avsnitt.
+Exempel på hur du använder mailfilter finner du i nästa avsnitt.
