@@ -15,7 +15,7 @@ De flesta projekt hittar du under `/pub/` katalogen.
 
 ## Konfigurera pakethanterare
 
-Många operativsystems paket speglas på FTP och vilket går att uttnyttja för att
+Många operativsystems paket speglas på FTP vilket går att uttnyttja för att
 få högre nedladdningshastighet och lägre latens.
 
 Här dokumenteras en icke komplett lista över hur man konfigurerar pakethanterare
@@ -23,8 +23,8 @@ på olika operativsystem för att använda Lysator FTP.
 
 ### Alpine Linux
 
-ersätt `[GREN]` med till exempel `v3.24` eller `edge`. Testing repostitoryt
-finns endast tillgängligt på `edge` grenen
+Ersätt `[GREN]` med till exempel `v3.24` eller `edge`. Testing repostitoryt
+finns endast tillgängligt på `edge` grenen.
 
 ```txt title="/etc/apk/repositories" "[GREN]"
 https://ftp.lysator.liu.se/pub/alpine/[GREN]/main
@@ -50,7 +50,7 @@ Server = https://ftp.lysator.liu.se/pub/archlinux/$repo/os/$arch
 
 ### Debian Linux
 
-ersätt `[UTGÅVA]` med till exempel `trixie`.
+Ersätt `[UTGÅVA]` med till exempel `trixie`.
 
 ```txt title="/etc/apt/sources.list" "[UTGÅVA]"
 deb http://ftp.lysator.liu.se/debian/ [UTGÅVA] main non-free-firmware non-free
