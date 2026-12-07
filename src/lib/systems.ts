@@ -92,7 +92,7 @@ export async function getSystems(): Promise<SystemWithMetadata[]> {
 			const system = entry.data.system;
 			if (!system) return undefined;
 
-			const metadata = await getSystemMetadata(entry.data.title);
+			const metadata = await getSystemMetadata(system.hostname);
 			return metadata ? { entry, metadata, system } : undefined;
 		}),
 	);
