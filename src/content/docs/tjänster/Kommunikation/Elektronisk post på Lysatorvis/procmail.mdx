@@ -8,6 +8,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 Det första steget är att skapa inställningsfilen `.procmailrc` i roten på din
 mailkatalog, `/var/mail/$USER`. Följande exempel kan med fördel användas:
+
 ```sh
 # Set on when debugging
 VERBOSE=off
@@ -35,29 +36,31 @@ LOGFILE=$PMDIR/log
 </Aside>
 
 ## Skapa filter
+
 För att definera hur procmail ska hantera inkommande mail --- inklusive att
 filtrera bort spam --- behöver filter skapas. Du kan skriva filter direkt i
 `/var/mail/$USER/.procmailrc`, men lite snyggare är att skriva filter i externa
 filer och sedan inkludera dem.
 
 <Steps>
-  
-  1. Skapa katalogen `.procmail` om den inte finns.
-  2. Skapa filen `rc.testing` med följande innehåll:
-      ```procmail
-      :0:
-      * ^Subject:.*test
-      .INBOX.test/
-      ```
-  3. Inkludera `rc.testing` i grundkonfigurationen (`.procmailrc`) genom att
-     lägga till följande rad:
-      ```sh
-      INCLUDERC=$PMDIR/rc.testing
-      ```
-  
+
+1. Skapa katalogen `.procmail` om den inte finns.
+2. Skapa filen `rc.testing` med följande innehåll:
+    ```procmail
+    :0:
+    * ^Subject:.*test
+    .INBOX.test/
+    ```
+3. Inkludera `rc.testing` i grundkonfigurationen (`.procmailrc`) genom att
+   lägga till följande rad:
+    ```sh
+    INCLUDERC=$PMDIR/rc.testing
+    ```
+
 </Steps>
 
 ## Skapa `.forward`
+
 Nu är vi nästan redo att testa vårt filter! Det som saknas är att faktiskt
 slussa inkommande mail genom procmail. Det gör du genom att skapa/redigera filen
 `.forward`, som också ligger i roten på din mailkatalog. Filen ska ha följande
@@ -66,6 +69,7 @@ innehåll, inklusive citationstecken.
 ```sh
 "|exec /usr/bin/procmail"
 ```
+
 <Aside type="caution" title="`.forward` måste ha rätt rättigheter!">
     För att `.forward` ska fungera får den inte vara skrivbar för någon annan än
     dig själv, exempelvis 644.
@@ -78,6 +82,7 @@ innehåll, inklusive citationstecken.
 </Aside>
 
 ## Ett första test av procmail
+
 Nu kan du äntligen testa filtret! Skicka därför ett brev till dig själv där
 Subject-raden innehåller ordet "test". Om procmail fungerar ska detta brev hamna
 i mailkatalogen `INBOX.test`, alltså en katalog under inkorgen. Detta borde
@@ -89,6 +94,7 @@ bort den rad i din `.procmailrc` som inkluderar test-filtret. Kommentering sker
 genom att placera tecknet `#` i början av raden.
 
 ## Spamfilter
+
 Här är en regel som filtrerar bort väldigt mycket spam som annars släpps igenom
 på Lysators servrar. Läs detaljerna under koden för att lära dig om varför det
 fungerar.
@@ -97,7 +103,7 @@ Du kan ändra målkatalogen till `/dev/null` för att ta bort spammarkerade mail
 automatiskt, men smidigast är att matcha katalogen med din e-postklients
 "skräpkorg". För webmail (som kör Roundcube) är det `Junk`.
 
-```
+```procmail
 # SCL, Spam Confidence Level: number between -1 and 9.  5 and  above
 # are spam.  -1 means white-listed.
 :0 :
@@ -122,6 +128,7 @@ automatiskt, men smidigast är att matcha katalogen med din e-postklients
 </Aside>
 
 ### Varför fungerar regeln ovan?
+
 Lysators e-post ligger bakom LiU, som tillhandahåller ett spamfilter. När mail
 passerar LiU, läggs en rapport till i headern `X-Forefront-Antispam-Report`.
 Headern är strukturerad som semikolonseparerade värden. Exakt vad dessa värden
@@ -130,6 +137,7 @@ betyder går att läsa
 men troligtvis är det "SFV:SPM" du vill använda.
 
 ## Filter för engångsaddresser
+
 Man kan sätta upp regel för att automatiskt skapa kataloger beroende på vilken
 [user-domän](/tjänster/kommunikation/elektronisk-post-på-lysatorvis/extra-adresser/)
 mailet skickades till. Så här kan det se ut:
@@ -147,6 +155,7 @@ mailet skickades till. Så här kan det se ut:
 ```
 
 ## Dedikerad mapp för en specifik adress
+
 Som medlem i projekt och styrgrupper kan man få mycket e-post. Det kan bli så
 mycket att man tappar bort sin personliga post i mängden. Därav kan det vara bra
 att separera ut vissa adresser till dedikerade mappar.
@@ -169,6 +178,7 @@ specifik adress, `$ADDR`, hamnar i en dedikerad mapp, `$FOLDER`.
 </Steps>
 
 ### Exempel för rootgruppen
+
 rootgruppen får _mycket_ e-post. För att lägga allt som sänds till och från
 `root@lysator.liu.se` i mappen `INBOX.Root`, skapa följande regel:
 
