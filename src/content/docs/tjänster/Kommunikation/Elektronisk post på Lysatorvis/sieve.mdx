@@ -190,15 +190,14 @@ Exemplet är taget
 
 ## Exempel för rootgruppen
 
-rootgruppen får _mycket_ e-post. För att lägga allt som sänds till
+Rootgruppen får _mycket_ e-post. För att lägga allt som sänds till
 `root[+alias]@lysator.liu.se` i mappen `INBOX.Root`, skapa följande regel:
 
 ```sieve
-require ["envelope", "fileinto", "subaddress"];
+require ["fileinto", "subaddress"];
 
-# Messages addressed to root[+anything]@lysator.liu.se
-if envelope :user "to" "root"
-{
+# Messages delivered to root[+anything]@lysator.liu.se
+if address :user "Delivered-To" "root" {
     fileinto "INBOX.Root";
     stop;
 }
