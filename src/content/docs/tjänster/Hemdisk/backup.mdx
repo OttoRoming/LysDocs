@@ -36,7 +36,7 @@ kan sätta upp restic.
 
 1. Skapa en SSH-nyckel för det (kontot som ska genomföra säkerhetskopieringen) utan lösenord och lägg till den i din `authorized_keys` (om lösenord behöver skrivas in går det inte att automatisera). **Skydda nyckeln väl**.
 2. Skapa ett avsnitt i `~/.ssh/config` för kontot som ska genomföra säkerhetskopieringen
-    ```text
+    ```text title=~/.ssh/config
     Host lysator-backup
         HostName [VÄRDNAMN HÄR]
         IdentityFile [SÖKVÄG TILL SSH-NYCKEL]
@@ -46,7 +46,7 @@ kan sätta upp restic.
 4. Skapa filen `.nobackup` i den mappen (se ovan)
 5. Generera en lösenord (nyckeln som säkerhetskopian krypteras med)
 6. Skapa en mapp som kommer innehålla skripten för säkerhetskopieringen och i den skapa en filen `repo.sh` med följande innehåll.
-    ```bash
+    ```bash title=repo.sh
     #!/bin/sh
 
     export RESTIC_PASSWORD=[LÖSENORD HÄR]
@@ -55,7 +55,7 @@ kan sätta upp restic.
 7. Läs in miljövariablerna genom att köra `source repo.sh`
 8. Initiera förrådet genom att köra `restic init`
 9. Skapa ett skript som gör själva säkerhetskopieringen `backup.sh` med följande innehåll:
-    ```bash
+    ```bash title=backup.sh
     #!/bin/sh
 
     export RESTIC_CACHE_DIR=~/.cache/restic/
@@ -77,7 +77,7 @@ kan sätta upp restic.
         <Steps>
 
         1. Skapa filen `/etc/systemd/system/backup.service`
-            ```text
+            ```ini title=/etc/systemd/system/backup.service
             [Unit]
             Description=Backup
             After=network.target
@@ -92,7 +92,7 @@ kan sätta upp restic.
             WantedBy=default.target
             ```
         2. Skapa filen `/etc/systemd/system/backup.timer`
-            ```text
+            ```ini title=/etc/systemd/system/backup.timer
             [Unit]
             Description=Nightly backup
 

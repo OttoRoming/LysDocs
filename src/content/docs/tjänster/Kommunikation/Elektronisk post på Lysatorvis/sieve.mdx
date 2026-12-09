@@ -93,7 +93,7 @@ Vi kommer skapa ett skript som sätter all mail adresserad till
      ![Roundcube-inställningarna under Settings > Folders med inkorgens
      kataloger och reglage för att aktivera dem.](./roundcube_directories.png)
   2. Skapa filen `~/sieve/test.sieve` och redigera dess innehåll till:
-     ```sieve
+     ```sieve title=~/sieve/test.sieve
      require "fileinto";
      if address :is "to" "$USER+test@lysator.liu.se" {
        fileinto "INBOX.Test";
@@ -103,9 +103,8 @@ Vi kommer skapa ett skript som sätter all mail adresserad till
      `stop`-direktivet är viktigt. Utan det går programmet vidare och sätter
      också mailet i `INBOX`. **Glöm inte att redigera `$USER` till ditt
      användarnamn. Sieve beter sig inte som skalet.**
-  3. Inkludera `test.sieve` i huvudskriptet (`~/sieve/main.sieve`) enligt
-     följande:
-      ```sieve
+  3. Inkludera `test.sieve` i huvudskriptet enligt följande:
+      ```sieve title=~/sieve/main.sieve
       require "include";
 
       include :personal "test";
@@ -126,7 +125,7 @@ När du med ovanstående test klargjort att sieve fungerar kan du kommentera
 bort den rad i ditt huvudskript som inkluderar test-filtret. Kommentering sker
 genom att placera tecknet `#` i början av raden:
 
-```sieve
+```sieve title=~/sieve/main.sieve
 require "include";
 
 # include :personal "test";
@@ -146,7 +145,7 @@ Du kan ändra `fileinto`-direktivet till `discard` för att ta bort spammarkerad
 mail automatiskt, men smidigast är att matcha katalogen med din e-postklients
 "skräpkorg". För webmail (som kör Roundcube) är det `Trash`.
 
-```sieve
+```sieve title=~/sieve/spam.sieve
 require ["fileinto", "regex"];
 
 # SFV is Spam Filtering Verdict.
@@ -174,7 +173,7 @@ Man kan sätta upp regel för att automatiskt skapa kataloger beroende på vilke
 [user-domän](/tjänster/kommunikation/elektronisk-post-på-lysatorvis/extra-adresser/)
 mailet skickades till. Så här kan det se ut:
 
-```sieve
+```sieve title=~/sieve/user_domains.sieve
 require ["variables", "fileinto", "envelope", "subaddress", "mailbox"];
 
 if envelope :matches :detail "to" "*" {
@@ -193,7 +192,7 @@ Exemplet är taget
 Rootgruppen får _mycket_ e-post. För att lägga allt som sänds till
 `root[+alias]@lysator.liu.se` i mappen `INBOX.Root`, skapa följande regel:
 
-```sieve
+```sieve title=~/sieve/root.sieve
 require ["fileinto", "subaddress"];
 
 # Messages delivered to root[+anything]@lysator.liu.se

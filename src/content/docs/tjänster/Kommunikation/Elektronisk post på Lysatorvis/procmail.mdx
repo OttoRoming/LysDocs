@@ -7,9 +7,10 @@ sidebar:
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 Det första steget är att skapa inställningsfilen `.procmailrc` i roten på din
-mailkatalog, `/var/mail/$USER`. Följande exempel kan med fördel användas:
+mailkatalog, `/var/mail/$USER` (härifrån kallad `~/`). Följande exempel kan med
+fördel användas:
 
-```sh
+```ini title=~/.procmailrc
 # Set on when debugging
 VERBOSE=off
 
@@ -39,21 +40,21 @@ LOGFILE=$PMDIR/log
 
 För att definera hur procmail ska hantera inkommande mail --- inklusive att
 filtrera bort spam --- behöver filter skapas. Du kan skriva filter direkt i
-`/var/mail/$USER/.procmailrc`, men lite snyggare är att skriva filter i externa
-filer och sedan inkludera dem.
+`~/.procmailrc`, men lite snyggare är att skriva filter i externa filer och
+sedan inkludera dem.
 
 <Steps>
 
-1. Skapa katalogen `.procmail` om den inte finns.
-2. Skapa filen `rc.testing` med följande innehåll:
-    ```procmail
+1. Skapa katalogen `~/.procmail` om den inte finns.
+2. Skapa filen `~/.procmail/rc.testing` med följande innehåll:
+    ```procmail title=~/.procmail/rc.testing
     :0:
     * ^Subject:.*test
     .INBOX.test/
     ```
 3. Inkludera `rc.testing` i grundkonfigurationen (`.procmailrc`) genom att
    lägga till följande rad:
-    ```sh
+    ```ini title=~/.procmailrc
     INCLUDERC=$PMDIR/rc.testing
     ```
 
@@ -66,7 +67,7 @@ slussa inkommande mail genom procmail. Det gör du genom att skapa/redigera file
 `.forward`, som också ligger i roten på din mailkatalog. Filen ska ha följande
 innehåll, inklusive citationstecken.
 
-```sh
+```sh title=~/.forward
 "|exec /usr/bin/procmail"
 ```
 
@@ -103,7 +104,7 @@ Du kan ändra målkatalogen till `/dev/null` för att ta bort spammarkerade mail
 automatiskt, men smidigast är att matcha katalogen med din e-postklients
 "skräpkorg". För webmail (som kör Roundcube) är det `Trash`.
 
-```procmail
+```procmail title=~/.procmail/rc.spam
 # SCL, Spam Confidence Level: number between -1 and 9.  5 and  above
 # are spam.  -1 means white-listed.
 :0 :
@@ -142,7 +143,7 @@ Man kan sätta upp regel för att automatiskt skapa kataloger beroende på vilke
 [user-domän](/tjänster/kommunikation/elektronisk-post-på-lysatorvis/extra-adresser/)
 mailet skickades till. Så här kan det se ut:
 
-```procmail
+```procmail title=~/.procmail/rc.user_domains
 # User-domän
 :0
 * ^TO_\/[a-zA-Z0-9]+@<användare>.user.lysator.liu.se
@@ -170,7 +171,7 @@ specifik adress, `$ADDR`, hamnar i en dedikerad mapp, `$FOLDER`.
    [`webmail`](https://webmail.lysator.liu.se).
 2. Läs förklaringen av procmail ovan.
 3. Lägg till ett filter i procmail med följande innehåll:
-    ```procmail
+    ```procmail title=~/.procmail/rc.addr
     :0
     * ^(To|Delivered-To): .*$ADDR
     .$FOLDER/
@@ -182,7 +183,7 @@ specifik adress, `$ADDR`, hamnar i en dedikerad mapp, `$FOLDER`.
 rootgruppen får _mycket_ e-post. För att lägga allt som sänds till och från
 `root@lysator.liu.se` i mappen `INBOX.Root`, skapa följande regel:
 
-```procmail
+```procmail title=~/.procmail/rc.root
 :0
 * ^(From|To|Delivered-To): .*root.*@lysator.liu.se
 .INBOX.Root/

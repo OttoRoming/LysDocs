@@ -63,9 +63,9 @@ användas för att ranka skal efter preferens.
 Miljövariabeln `$USE_BASH` kan sättas till 1 för att faktiskt använda bash
 (eftersom om man kör kommandot bash så öppnas inte längre bash).
 
-Lägg till följande i din `.bash_rc` och byt SKAL mot ditt skal.
+Lägg till följande i din `.bashrc` och byt SKAL mot ditt skal.
 
-```bash
+```bash title=.bashrc
 if [ -x "$(command -v SKAL)" ] && [[ ! $USE_BASH = 1 ]]; then  
     [[ $- != *i* ]] && return    
     exec SKAL
