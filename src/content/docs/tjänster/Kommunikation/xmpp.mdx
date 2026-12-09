@@ -1,0 +1,91 @@
+---
+title: XMPP
+---
+
+## Vad är XMPP?
+
+[XMPP](https://xmpp.org) (tidigare kallad _Jabber_) är ett fritt, distribuerat
+direktmeddelandesystem. Fördelar över andra system, exempelvis ICQ, är
+bland annat att flera klienter kan kopplas samtidigt till samma konto,
+Unicode-meddelanden, IRC-liknande fleranvändarsamtal, kryptering och
+autentisering med TLS, distribuerade servrar, samt öppna specifikationer. Ett
+bra ställe att läsa mer om XMPP är på [xmpp.org](https://xmpp.org). Även svenska
+Wikipedias
+[artikel om XMPP-protokollet](https://sv.wikipedia.org/wiki/Extensible_Messaging_and_Presence_Protocol)
+är läsvärd.
+
+## Vad är OTR?
+
+[OTR](https://otr.cypherpunks.ca/) står för _Off-The-Record_ och är
+ett protokoll som dels gör det möjligt att autentisera att personen du
+chattar med verkligen är den du förväntar dig. Det ser även till att
+kryptera chattkonversationen så att det är omöjligt för XMPP-servern att
+logga klartexten. Vissa XMPP-klienter har inbyggt stöd för OTR, andra har
+insticksmoduler för OTR, och vissa saknar helt stöd för OTR.
+
+## Vad är OMEMO?
+
+[OMEMO](https://conversations.im/omemo) står för _OMEMO Multi-End Message
+and Object Encryption_. Det är ett protokoll med liknande funktionalitet till
+OTR, men som dessutom har stöd för att skicka och ta emot meddelanden i flera
+klienter. Allt fler XMPP-klienter får [stöd för OMEMO](https://omemo.top).
+
+## XMPP På Lysator
+
+### Konton
+
+Alla medlemmar får automatiskt ett XMPP-konto. Ditt XMPP-ID är
+`$USER@lysator.liu.se` (samma som din e-postadress) och ditt lösenord är samma
+som ditt maillösenord (som du sätter på [admin](https://admin.lysator.liu.se)).
+**Äldre klienter kan försöka skicka lösenordet i klartext**.
+
+### Klienter
+
+[XMPP Standards Foundation](https://xmpp.org) har en
+[lista över klienter](https://xmpp.org/xmpp-software/clients).
+
+### Tjänster
+
+Dessa tjänster hittas lättast genom att du ber din klient att göra "service
+discovery", "browse agents" eller något liknande på `lysator.liu.se`.
+
+#### eJabberd
+
+Servern vi kör är [eJabberd](https://www.ejabberd.im/). Som användare lär du
+inte märka någon skillnad mot andra XMPP-servrar som finns.
+
+#### SRV-poster
+
+XMPP använder [SRV](https://www.ietf.org/rfc/rfc2782.txt)-poster för att hitta
+serverar. Om din klient stöder det skall det räcka att ange ditt XMPP-ID som
+ovan. Om inte så får du även specificera att servern den skall koppla upp sig
+mot är `jabber.lysator.liu.se`.
+
+#### Krypterad anslutning mot servern
+
+Uppkopplingar sker antingen mot port 5222 följt av byte till TLS med
+STARTTLS-kommandot, eller mot port 5223 säkrat med TLS från början.
+
+#### ICQ-transport
+
+Lysator kör en ICQ-transport ([PyICQ-t](https://code.google.com/p/pyicqt/)) på
+`icq.jabber.lysator.liu.se`
+
+#### MSN-transport
+
+Lysator kör en MSN-transport ([PyMSNt](https://delx.net.au/projects/pymsnt/)) på
+`msn.jabber.lysator.liu.se`
+
+#### Multi User Chat (MUC)
+
+Lysator kör en Multi User Chat-modul (IRC-liknande konferenser) på
+`conference.jabber.lysator.liu.se`. Det går att skapa såväl temporära som
+persistenta rum. Alla användare med lokala konton kan skapa mötesrum, men
+externa användare får endast gå med i redan existerande rum. De flesta klienter
+har fina gränssnitt för att enkelt bjuda in någon till ett rum.
+
+#### vCard
+
+Lysator kör en vCard-katalog över lysiter som någon gång använt sitt
+XMPP-konto samt lagt upp ett vCard med information om sig själv på
+`vjud.jabber.lysator.liu.se`.
