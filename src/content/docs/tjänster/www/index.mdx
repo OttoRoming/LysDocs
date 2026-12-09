@@ -1,3 +1,35 @@
 ---
 title: Webbserver
 ---
+
+Lysators [hemsida](https://lysator.liu.se) är faktiskt [Sveriges
+äldsta](https://internetmuseum.se/utstallningar/webbdesign/lysators-hemsida).
+Som Lysit har du en delegerad sida på den under `https://lysator.liu.se/~$USER`,
+där `$USER` är ditt användarnamn.
+
+## Var i filsystemet finns filerna?
+De ligger under `/lysator/www/`, som monteras på samtliga arbetsstationer och
+CPU-servrar.
+- Din sida ligger under `/lysator/www/users/$USER`
+- `/lysator/www/roxen/` innehåller många historiska hemsidor
+
+Du kan snabbt komma åt din webkatalog genom att följa länken `.public` i din
+hemkatalog (`cd ~/.public`).
+
+## Vad kan jag sätta på hemsidan?
+I princip vad du vill, inom rimliga gränser. Bryt alltså inte mot svensk
+lag eller Lysators regler för användare.
+
+## Hur ser jag vilka som besökt min sida?
+Besök av hemsidan loggas i filen `~/.public/AccessLog`.
+
+## Roxen
+Av kompatibilitetsskäl kör samtliga användarhemsidor och allt under
+`/lysator/www/roxen/` på Roxen Webbserver. Roxen är efterföljaren av Spinner,
+vår egenskrivna webbserver som vår hemsida först utvecklades på år 1993. Den
+stödjer _Roxen XML_ (RXML) utöver simpel HTML, vilket många av de äldre sidorna
+använder. Tyvärr utvecklas Roxen inte speciellt mycket längre. Ifall allvarliga
+säkerhetshål upptäcks kan vi därför tvingas att helt övergå till NGINX.
+
+Vi vill därför **starkt avråda** att nya hemsidor skrives med RXML. Använd
+istället standardiserad webbteknik.
