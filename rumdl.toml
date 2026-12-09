@@ -1,6 +1,11 @@
 [global]
 respect-gitignore = true
 
+[MD004]
+# may be changed to dash in future to prevent
+# rumdl bugs related to asterix style lists
+style = "consistent"
+
 [MD013]
 line-length = 80
 reflow = true
