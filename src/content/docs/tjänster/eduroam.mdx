@@ -2,7 +2,7 @@
 title: eduroam
 ---
 
-import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
 Eduroam är ett samarbete mellan universitet och högskolor i hela världen som gör
 att man inte behöver platsspecifika användaruppgifter för att ansluta via WLAN
@@ -19,7 +19,7 @@ Thinlinc, mm.) om du använder Lysators eduroam.
 
 I instruktionerna nedan kommer dina uppgifter bli enligt följande:
 <Tabs>
-  <TabItem label="Student/Anstäld">
+  <TabItem label="Student/Anställd">
 
     | Variabel      | Värde                                                                    |
     | ------------- | ------------------------------------------------------------------------ |
@@ -85,7 +85,22 @@ I instruktionerna nedan kommer dina uppgifter bli enligt följande:
         NetworkManager.
 
         > Baserat på
+        > [LiU-IT:s guide för eduroam](https://liudesk.liu.se/tas/public/ssp/content/detail/knowledgeitem?unid=e3a09581938243e4993fe03c88b0d273)
+        > och
         > https://www.math.cmu.edu/~gautam/sj/blog/20211025-eduroam-iwd.html
+
+        iwd kan inte i nuvarande version läsa certifikat i DER-format, vilket är formatet på
+        rotcertifikatet *LiU AD Root CA* som LiU-IT tillhandahåller i sin
+        [guide för eduroam](https://liudesk.liu.se/tas/public/ssp/content/detail/knowledgeitem?unid=e3a09581938243e4993fe03c88b0d273)
+        ( [nedladdningslänk](https://pki.ad.liu.se/LKPROOTCA2_LiU%20AD%20Root%20CA.crt) ).
+
+        <Aside type="caution" title="På egen risk">
+            Steg 1 och 2 räcker för att ansluta, men utan certifikat. Då
+            kontrollerar iwd inte att servern du skickar ditt lösenord till
+            tillhör LiU, och en falsk åtkomstpunkt med namnet eduroam kan lura
+            till sig dina inloggningsuppgifter. Anslut därför med certifikat
+            enligt steg 3–6.
+        </Aside>
 
         <Steps>
         1. Skapa konfigurationsfilen för eduroam som `root`
@@ -107,6 +122,114 @@ I instruktionerna nedan kommer dina uppgifter bli enligt följande:
             [Settings]
             AutoConnect=true
             ```
+        </Steps>
+
+        Efter steg 2 läser iwd in filen automatiskt och ansluter till eduroam.
+        Mer behövs inte för att ansluta utan certifikat.
+
+        **Med certifikat (rekommenderat):** gör steg 1 och 2 ovan och fortsätt
+        sedan med steg 3–6, så kontrollerar iwd att serverns certifikat är
+        utfärdat av LiU.
+
+        <Steps>
+        3. Ladda ner LiU:s rotcertifikat (*LiU AD Root CA*) som vanlig
+            användare
+
+            <Tabs>
+              <TabItem label="Ladda ner">
+
+                ```sh
+                curl -o liu-ad-root-ca.crt 'https://pki.ad.liu.se/LKPROOTCA2_LiU%20AD%20Root%20CA.crt'
+                ```
+
+                Kontrollera den nedladdade filen:
+
+                ```sh
+                $ sha1sum liu-ad-root-ca.crt
+                664ed7c889db2a81bcadfa72ed70f8b5d2d79c47  liu-ad-root-ca.crt
+                ```
+
+                Summan ska stämma med den under fliken **Kontrollsummor**. Om
+                den inte gör det, använd inte filen.
+
+              </TabItem>
+
+              <TabItem label="Kontrollsummor">
+
+                Kontrollera att den nedladdade filen är oförändrad:
+
+                ```sh
+                $ echo '664ed7c889db2a81bcadfa72ed70f8b5d2d79c47  liu-ad-root-ca.crt' | sha1sum -c
+                liu-ad-root-ca.crt: OK
+                ```
+
+                | Fil                  | Format                         | SHA-1                                      |
+                | -------------------- | ------------------------------ | ------------------------------------------ |
+                | `liu-ad-root-ca.crt` | DER, från LiU-IT               | `664ed7c889db2a81bcadfa72ed70f8b5d2d79c47` |
+                | `liu-ad-root-ca.pem` | PEM, konverterad enligt steg 4 | `7eb7d52b530e778fe19a7795478a5d1e0ce8b0da` |
+
+                PEM-filens kontrollsumma stämmer bara om den konverterats med
+                `openssl x509` som i steg 4.
+
+              </TabItem>
+            </Tabs>
+
+        4. Konvertera certifikatet från DER- till PEM-format
+            ```sh
+            openssl x509 -inform DER -in liu-ad-root-ca.crt -out liu-ad-root-ca.pem
+            ```
+            Enligt `man iwd.network` kräver iwd PEM-format:
+
+            > **EAP-TLS-CACert, EAP-TTLS-CACert, EAP-PEAP-CACert**: absolute
+            > file path or embedded pem
+            >
+            > Path to a PEM-formatted X.509 root certificate list to use for
+            > trust verification of the authenticator. The authenticator's
+            > server's certificate chain must be verified by at least one CA in
+            > the list for the authentication to succeed. If omitted, then
+            > authenticator's certificate chain will not be verified (not
+            > recommended.)
+
+            DER och PEM är samma certifikat i två olika kodningar. DER är
+            certifikatet i binär form, och PEM ([RFC 7468](https://www.rfc-editor.org/rfc/rfc7468))
+            är samma bytes Base64-kodade mellan två textrader. Konverteringen
+            ändrar alltså bara kodningen, inte nyckeln eller signaturen.
+
+            ```text title="liu-ad-root-ca.pem"
+            -----BEGIN CERTIFICATE-----
+            MIIFUjCCAzqgAwIBAgIQWZL8bmdmOqNM/qG+R/7lqzANBgkqhkiG9w0BAQwFADAZ
+            ...
+            -----END CERTIFICATE-----
+            ```
+
+        5. Flytta certifikatet till `/var/lib/iwd` som `root`, från samma
+            katalog
+            ```sh
+            mv liu-ad-root-ca.pem /var/lib/iwd/
+            chown root:root /var/lib/iwd/liu-ad-root-ca.pem
+            ```
+            `chown` gör att bara `root` kan byta ut certifikatet som iwd litar
+            på.
+
+        6. Lägg till certifikatet under `[Security]` och starta om iwd
+            ```ini title="/var/lib/iwd/eduroam.8021x" ins={7}
+            [Security]
+            EAP-Method=PEAP
+            EAP-Identity=<ANONYMOUS>
+            EAP-PEAP-Phase2-Method=MSCHAPV2
+            EAP-PEAP-Phase2-Identity=<IDENTITET>
+            EAP-PEAP-Phase2-Password=<LÖSENORD>
+            EAP-PEAP-CACert=/var/lib/iwd/liu-ad-root-ca.pem
+
+            [Settings]
+            AutoConnect=true
+            ```
+            ```sh
+            systemctl restart iwd
+            ```
+            Om iwd inte kan läsa certifikatet, till exempel för att filen
+            fortfarande är i DER-format, visar `journalctl -u iwd` felet
+            `Failed to load /var/lib/iwd/liu-ad-root-ca.pem`.
         </Steps>
     </TabItem>
 </Tabs>
