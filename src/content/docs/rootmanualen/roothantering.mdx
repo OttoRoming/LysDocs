@@ -56,10 +56,20 @@ import { Aside, Steps } from "@astrojs/starlight/components";
    3. Lägg till nya rootens fingeravtryck i pass-repots `.gpg-id`.
    4. Kryptera om pass-repot och tryck upp det på gitlab:
       ```sh
-      cat .gpg-id | PASSWORD_STORE_DIR=./ xargs pass init
+      cat .gpg-id | xargs pass init
       git commit -am "Lägger till root $NICK"
       git push
       ```
+      <Aside type="danger" title="Pass-repo som submodul">
+      Om du har ditt pass-repo som en submodul, placerad i
+      `~/.password_store/$REPO_DIR`, kommer första kommandot ovan kryptera om
+      **alla** dina nycklar till root-gruppen.
+      kör istället:
+         ```sh
+            cat .gpg-id | xargs pass init -p $REPO_DIR
+         ```
+      </Aside>
+
    </Steps>
 
 6. Bjud in till root-mötet i LysKOM.
