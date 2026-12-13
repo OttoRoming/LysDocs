@@ -1,0 +1,934 @@
+---
+title: FPGA
+tableOfContents:
+  maxHeadingLevel: 4
+---
+
+import { Aside, Badge, Card, CardGrid, FileTree, LinkButton, LinkCard, Steps,
+TabItem, Tabs, } from "@astrojs/starlight/components";
+
+I `~` finns ett **Terasic DE10-Standard**-kort med en Intel Cyclone V SoC
+(`5CSXFC6D6F31C6`). Chippet har två delar. **FPGA:n** (field-programmable gate
+array) är programmerbar logik som blir den digitala krets du beskriver i VHDL
+eller Verilog. **HPS** (Hard Processor System) är en ARM-processor med två
+kärnor som kör Linux och kan styra och läsa av din design via
+[bryggor](#hps-och-fpga). Är du ny på kortet börjar du med [Kom
+igång](#kom-igång), där HPS inte behövs.
+
+<Aside type="note" title="Vad den här guiden är - och inte är">
+  Guiden lär inte ut att designa eller skriva VHDL eller Verilog; det finns
+  bra läroböcker och kurser för det. Det den gör är att få verktygskedjan och
+  utvecklingsmiljön på plats: Quartus och verktyg för att flasha, stegen från
+  källkod till syntes och en `.rbf`-bitstream, och hur du flashar den till
+  kortet - via JTAG eller via HPS över SSH. Några enkla färdiga designer
+  följer med så att du har något att bygga och köra direkt, innan du ger dig
+  på egen design. Simulering och arkitektur för egna kretsar ligger utanför
+  guiden.
+</Aside>
+
+## Om kortet
+
+<Tabs>
+  <TabItem label="Användning">
+
+FPGA:ns värde som lärobjekt är att den synliggör det programvaran abstraherar
+bort: att allt sker parallellt och deterministiskt, styrt av klockan, i en
+fysisk digital krets. I praktiken passar den för uppgifter som kräver exakt
+timing eller mycket parallella beräkningar, till exempel:
+
+**Datorkonstruktion:** bygg en hel dator i FPGA:n, till exempel en
+Z80 eller processorn ur en gammal spelkonsol. En mikrokontroller är också bara
+en dator, och den kan du testa i FPGA:n innan du köper den på riktigt.
+
+<details>
+<summary>Mer om datorkonstruktion</summary>
+
+En processor beskrivs i VHDL eller Verilog som vilken digital krets som helst.
+HDL är inte ett program utan en beskrivning av själva hårdvaran, och samma kod
+kan antingen ligga i en FPGA eller tillverkas som en ASIC, ett riktigt chip i
+kisel. Du kan konstruera en egen eller återskapa en klassisk, till exempel Z80 eller
+6502, som satt i många hemdatorer och spelkonsoler från slutet av 1970-talet och
+1980-talet. Miniräknaren TI-84 är ett exempel på en enhet som använder en
+Z80-processor. Du kan då flasha t.ex. spelet DOOM eller ett godtyckligt program
+kompilerat till datorn du realiserat på FPGA:n. Det finns öppen asm-källkod ute
+på nätet till ditt förfogande, förutsatt att datorn är korrekt implementerad.
+Kortet har resten av det som en dator behöver: 64 MB SDRAM som arbetsminne, VGA
+för bild, PS/2 för tangentbord och en ljudcodec. Om din design kopplar datorns
+minne till en [brygga](#hps-och-fpga) kan Linux på HPS ladda in program i det,
+alternativt utöka designen till att använda 1 GB DDR3-minne.
+
+Småelektronik styrs ofta av små, billiga mikrokontrollrar som säljs i band -
+tänk ATtiny, PIC eller STM8. Många av dem har öppna HDL-kärnor, så du kan
+syntetisera samma mikrokontroller på DE10-Standard och testa den där - och när
+allt fungerar köper du chipsen och sätter dem i din konstruktion. Eller så gör
+du det bara för att se hur en mikrokontroller fungerar inuti.
+
+</details>
+**Fault injection:** Vill du se maskinkoden inuti en krypterad firmware?
+Med fault injection orsakar man fel med flit så att chippet läcker sitt minne
+eller hoppar över kontroller, antingen genom att glitcha matningen till en
+extern mikrokontroller eller genom att invertera bitar i en egen krets.
+
+<details>
+<summary>Mer om fault injection</summary>
+
+**Glitching:** precis som
+[PicoGlitcher](https://fault-injection-library.readthedocs.io/en/latest/overview/)
+sänker glitchern matningen till mikrokontrollern under en mycket kort stund i
+exakt rätt ögonblick, t.ex. för att dumpa dess firmware. FPGA:n kan klockas
+högre än en Pico, vilket ger finare tidsupplösning. MOSFET:ar och resten av
+glitch-kretsen sitter på ett externt kort som kopplas till GPIO.
+
+**I egna kretsar:** lägg kretsen som ska testas (DUT, device under test) och en
+injektor i samma FPGA. Injektorn inverterar bitar i DUT:ens register medan den
+körs, så att du kan mäta hur kretsen klarar single-event upsets (SEU), alltså
+bitfel som orsakas av t.ex. strålning.
+
+</details>
+
+**SDR (software-defined radio):** en radio där signalbehandlingen görs digitalt
+i FPGA:n.
+<details>
+<summary>Mer om SDR</summary>
+
+Filtrering, mixning och demodulering görs digitalt i stället för med analoga
+komponenter. Kortet saknar radiodel, och dess snabbaste ADC klarar bara 500 000
+sampel per sekund. Du behöver därför en extern RF-frontend med en snabb ADC,
+kopplad till HSMC- eller GPIO-kontakten. Ett bra första projekt är en
+FM-mottagare som spelar upp ljudet via ljudcodecen och visar spektrumet på en
+VGA-skärm.
+
+</details>
+
+**TV och videobehandling:** kortet tar emot analog video via TV-ingången, och
+FPGA:n kan bearbeta bilden pixel för pixel och visa den på en VGA-skärm.
+
+<details>
+<summary>Mer om TV och videobehandling</summary>
+
+TV-ingången tar emot analog video (PAL eller NTSC), och FPGA:n kan visa bilden
+på en VGA-skärm, precis som Terasics demo *TV Box* (avsnitt 5.6 i manualen).
+Vill du se marksänd TV kopplar du en digitalbox med analog videoutgång till
+TV-ingången. Boxen tar emot sändningen och kortet visar bilden.
+
+Att i stället ta emot marksänd TV direkt med SDR är ett mycket stort projekt.
+Sändningarna är digitala (DVB-T eller DVB-T2), så du skulle behöva både
+demodulera signalen och avkoda den komprimerade videon.
+
+FPGA:n kan också bearbeta bilden medan den passerar, utan någon processor. Ett
+filter som kantdetektering behöver bara några rader av bilden åt gången, så det
+fördröjer bilden mycket lite, medan en dator brukar bearbeta hela bildrutor.
+Raderna ryms i chippets eget minne. Behöver du hela bildrutor, t.ex. för
+deinterlacing eller för att byta bildfrekvens, kan du lagra dem i kortets 64 MB
+SDRAM.
+
+</details>
+
+  </TabItem>
+  <TabItem label="Hårdvara">
+
+Kopplat till FPGA:n:
+
+- PS/2-kontakt för tangentbord eller mus
+- VGA-utgång och TV-ingång för analog video
+- Sex 7-segmentsdisplayer, tio lysdioder, tio switchar och fyra knappar
+- 24-bitars ljudcodec med line in, line out och mikrofoningång
+- A/D-omvandlare (12 bitar, 500 kS/s), IR-mottagare och IR-sändare
+- 64 MB SDRAM och fyra klockor på 50 MHz
+- 40-pinnars GPIO-kontakt och en HSMC-kontakt för instickskort
+
+Kopplat till HPS:
+
+- ARM Cortex-A9 med två kärnor (925 MHz) och 1 GB DDR3
+- Gigabit Ethernet, två USB-A-portar och en microSD-kortplats
+- LCD-skärm på 128x64 pixlar, accelerometer, en knapp och en lysdiod
+- En microSD-kortplats för lagring och uppstart av Linux. Ett microSD-kort ska
+ingå i förpackningen och bör redan sitta isatt i kortplatsen
+
+Kopplas till din dator:
+
+- **J13** (USB-B): kortets inbyggda USB-Blaster II, som du flashar FPGA:n med
+  via JTAG. Du behöver alltså ingen separat programmerare. Här kopplar du in den
+  vita USB-kabeln från kartongen.
+- **J4** (Mini-USB): seriekonsol (UART) till Linux på HPS. Här kopplar du in den
+  svarta USB-kabeln från kartongen.
+
+Var kontakterna sitter beskrivs i [Kom igång](#kom-igång). Pinnummer för allt på
+kortet finns i kapitel 3 i
+[manualen](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/doc/manualer/DE10-Standard_User_manual.pdf).
+
+  </TabItem>
+</Tabs>
+
+## Images och manualer
+
+<CardGrid>
+  <Card title="Lysators image" icon="star">
+    <Badge text="Vår egen" variant="success" /> Linux 5.10, byggd av oss m.h.a Yocto. Det
+    är den här imagen vi rekommenderar, se
+    [HPS och vår image](#hps-och-vår-image).
+
+    <LinkButton
+      href="https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/hps/lysator-linux-5.10-console.wic"
+      icon="download"
+    >
+      Ladda ner .wic (371 MB)
+    </LinkButton>
+  </Card>
+  <Card title="Från Terasic" icon="open-book">
+    <Badge text="Officiell" variant="note" /> Tillverkarens egna images och
+    manualer:
+
+- [Linux Console (Ångström)](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/resources/DE10-Standard_Linux_Console.zip), zip 535 MB, uppackad 1,6 GB
+- [LXDE Desktop (Ubuntu)](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/resources/DE10-Standard_LXDE.zip), zip 697 MB, uppackad 3,8 GB
+- [User Manual](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/doc/manualer/DE10-Standard_User_manual.pdf), PDF
+- [System CD](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/resources/DE10-Standard_v.1.2.6_SystemCD.zip) med fler manualer, datablad och demos, 204 MB
+
+Hur de används beskrivs i kapitel 9 i manualen.
+  </Card>
+</CardGrid>
+
+Terasic-filerna är kopior av originalen på
+[Terasics sida för DE10-Standard](https://de10-standard.terasic.com/cd).
+
+## Kom igång
+
+Här skriver du en egen design och flashar den till FPGA:n från din dator. Kortet
+behöver inte köra Linux. Du behöver en dator med Linux (exemplen gäller Arch)
+och ungefär 30 GB ledigt diskutrymme för Quartus. Vill du inte installera
+Quartus kan du i stället kompilera på [volton](#kompilera-på-volton), där du får
+Quartus via Nix. Har du inte heller openFPGALoader flashar du via HPS, som då
+först måste sättas upp med vår image enligt [Starta kortet](#starta-kortet).
+
+Kablarna och 12 V-adaptern ligger i kortets kartong i `~`. Vänd kortet så att
+switcharna och knapparna är närmast dig:
+
+- **12 V-adaptern** kopplas till strömingången på vänster sida. Den röda knappen
+  bredvid är strömknappen.
+- **Den vita USB-kabeln** (typ A till B) kopplas mellan din dator och **J13**,
+  ovanför strömingången. J13 är kortets inbyggda USB-Blaster II, som flashar
+  FPGA:n via JTAG.
+- **Den svarta USB-kabeln** (typ A till Mini-B) kopplas mellan din dator och
+  **J4** uppe till höger. Den ger en seriekonsol (UART) till Linux på HPS och
+  behövs bara i avsnittet [HPS och vår image](#hps-och-vår-image).
+
+Bilder på kortet finns i kapitel 2 i
+[manualen](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/doc/manualer/DE10-Standard_User_manual.pdf#page=7).
+
+### Verktyg på din dator
+
+Det finns ännu ingen dedikerad arbetsstation vid kortet, så du installerar
+verktygen på din egen dator. Quartus syntetiserar VHDL-koden, alltså översätter
+den till en fil som FPGA:n konfigureras med, och `openFPGALoader` flashar filen
+till kortet.
+
+<details>
+<summary>Installera Quartus och openFPGALoader</summary>
+
+<Steps>
+
+1. Installera `openfpgaloader` från Arch-repot och `quartus-free` från AUR.
+   Quartus tar upp ungefär 30 GB.
+
+   ```sh
+   sudo pacman -S openfpgaloader
+   git clone https://aur.archlinux.org/quartus-free.git
+   cd quartus-free && makepkg -si
+   ```
+
+   För simulering kan du även installera `ghdl` (AUR) och `gtkwave`.
+
+2. Ladda ner Cyclone V device support (`cyclonev-25.1std.0.1129.qdz`) från
+   [Altera](https://www.altera.com/downloads/fpga-development-tools/quartus-prime-lite-edition-design-software-version-25-1-linux)
+   och packa upp den i Quartus-installationen:
+
+   ```sh
+   sudo bsdtar -xf ~/Downloads/cyclonev-25.1std.0.1129.qdz -C /opt/intelFPGA/25.1
+   ```
+
+3. Lägg till raderna nedan i `~/.bashrc` och kör `source ~/.bashrc`. Aliaset ger
+   `openFPGALoader` den firmware som kortets USB-Blaster II behöver, filen
+   `blaster_6810.hex` från Quartus. Utan den avbryter `openFPGALoader` med felet
+   `missing FX2 firmware`.
+
+   ```sh
+   alias openFPGALoader='openFPGALoader --probe-firmware /opt/intelFPGA/25.1/quartus/linux64/blaster_6810.hex'
+   export PATH=$PATH:/opt/intelFPGA/25.1/quartus/bin
+   ```
+
+4. Koppla in 12 V-adaptern, anslut den vita USB-kabeln till **J13** och slå på
+   kortet med den röda strömknappen. Kör sedan `openFPGALoader --detect`. Hittas
+   inte kortet behöver du lägga till udev-regler:
+
+   ```sh
+   sudo tee /etc/udev/rules.d/51-altera-usb-blaster.rules <<'EOF'
+   SUBSYSTEM=="usb", ATTR{idVendor}=="09fb", ATTR{idProduct}=="6010", MODE="0666"
+   SUBSYSTEM=="usb", ATTR{idVendor}=="09fb", ATTR{idProduct}=="6810", MODE="0666"
+   EOF
+   sudo udevadm control --reload-rules && sudo udevadm trigger
+   ```
+
+</Steps>
+
+</details>
+
+### Din första design via JTAG
+
+JTAG är gränssnittet som FPGA:n flashas genom. Här går det via kortets
+USB-Blaster II och den vita USB-kabeln i **J13**. Du skriver en räknare som
+visar 0 till F på 7-segmentsdisplayen `HEX0` och kör alla kommandon för hand.
+
+<details>
+<summary>Skriv, syntetisera och flasha räknaren</summary>
+
+MSEL-switcharna (SW10) bestämmer hur FPGA:n laddas när kortet startar. För JTAG
+behöver du inte röra dem. Det fungerar både med fabriksinställningen och med
+alla switchar på OFF, som vår image använder.
+
+<Steps>
+
+1. Skapa mappen `seg_counter` och spara VHDL-koden i den:
+
+   <Tabs>
+   <TabItem label="seg_counter.vhd">
+
+   ```vhdl
+   library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
+
+   entity seg_counter is
+       port (
+           CLOCK_50 : in  std_logic;                    -- 50 MHz-klockan
+           HEX0     : out std_logic_vector(6 downto 0)  -- 7-segmentsdisplayen
+       );
+   end entity seg_counter;
+
+   architecture rtl of seg_counter is
+       constant CLK_DIV : natural := 50_000_000;  -- 50 miljoner cykler = 1 s
+       signal clk_cnt   : natural range 0 to CLK_DIV - 1 := 0;
+       signal count     : natural range 0 to 15 := 0;
+   begin
+       -- Räkna upp count en gång per sekund, från 0 till 15
+       process(CLOCK_50)
+       begin
+           if rising_edge(CLOCK_50) then
+               if clk_cnt = CLK_DIV - 1 then
+                   clk_cnt <= 0;
+                   if count = 15 then
+                       count <= 0;
+                   else
+                       count <= count + 1;
+                   end if;
+               else
+                   clk_cnt <= clk_cnt + 1;
+               end if;
+           end if;
+       end process;
+
+       -- Ett segment lyser när dess bit är 0 (aktivt låg)
+       with count select HEX0 <=
+           "1000000" when 0,   -- 0
+           "1111001" when 1,   -- 1
+           "0100100" when 2,   -- 2
+           "0110000" when 3,   -- 3
+           "0011001" when 4,   -- 4
+           "0010010" when 5,   -- 5
+           "0000010" when 6,   -- 6
+           "1111000" when 7,   -- 7
+           "0000000" when 8,   -- 8
+           "0010000" when 9,   -- 9
+           "0001000" when 10,  -- A
+           "0000011" when 11,  -- b
+           "1000110" when 12,  -- C
+           "0100001" when 13,  -- d
+           "0000110" when 14,  -- E
+           "0001110" when 15,  -- F
+           "1111111" when others;
+   end architecture rtl;
+   ```
+
+   </TabItem>
+   <TabItem label="7-segment">
+
+   ```text
+   --##################### Seven Segment on the DE10-Standard #####################
+   --                             +-----------------+
+   --                             |  \     A     /  |
+   --                             |   +---------+   |
+   --                             |   |         |   |
+   --                             |F  |         |B  |
+   --                             |   |         |   |
+   --                             |   +---------+   |
+   --                             |  /           \  |
+   --                             +--      G      --+
+   --                             |  \           /  |
+   --                             |   +---------+   |
+   --                             |   |         |   |
+   --                             | E |         | C |
+   --                             |   |         |   |
+   --                             |   +---------+   |
+   --                             |  /    D      \  |
+   --                             +-----------------+
+   --See the QSF-file for PIN names.
+   --
+   -- The DE10 board has six independent common-anode 7-segment displays.
+   -- Each display has its own dedicated pins (HEX0..HEX5), so no anode
+   -- multiplexing is needed. Each HEXn is a 7-bit active-low vector:
+   --   [6]=g  [5]=f  [4]=e  [3]=d  [2]=c  [1]=b  [0]=a
+   -- A logic zero enables (lights) the corresponding segment.
+   -- "0111111" lights only the g segment.
+   -- "0000000" lights all segments, the digit 8.
+   -- "0110000" lights all segments except f and e, the digit 3.
+   --###################################################################################
+   ```
+
+   </TabItem>
+   <TabItem label="Fler exempel">
+
+   Exemplen i repot kör stegen nedan med en Makefile (`make all` och
+   `make flash`). Klona repot utan images och andra stora filer (ca 1,9 GB):
+
+   ```sh
+   GIT_LFS_SKIP_SMUDGE=1 git clone https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic.git
+   ```
+
+   Räknaren finns i `src/examples/quick_start_examples/`. Större exempel finns i
+   `src/examples/demos/`, t.ex. `keyboard_ASCII_to_7seg`, som visar ASCII-koden
+   för tangenttryckningar från ett PS/2-tangentbord. Där ligger Quartus-filerna
+   i en egen mapp:
+
+   <FileTree>
+
+   - keyboard_ASCII_to_7seg/
+     - Makefile bygger till `build/`, mål: `all`, `flash` och `clean`
+     - quartus-config/
+       - keyboard-to-7seg.qpf projekt och Quartus-version
+       - keyboard-to-7seg.qsf device, pinnar och källfiler
+       - keyboard-to-7seg.sdc timing constraints
+     - src/
+       - KBD_ENC.vhd
+       - main.vhd
+       - sevensegment.vhd
+
+   </FileTree>
+
+   </TabItem>
+   </Tabs>
+
+2. Spara projektfilen i samma mapp. Den anger chippet, vilken entity som är
+   toppnivå och vilka pinnar signalerna sitter på. Pinnumren står i manualens
+   kapitel 3.
+
+   ```tcl title="seg_counter.qsf"
+   set_global_assignment -name FAMILY "Cyclone V"
+   set_global_assignment -name DEVICE 5CSXFC6D6F31C6
+   set_global_assignment -name TOP_LEVEL_ENTITY seg_counter
+   set_global_assignment -name VHDL_FILE seg_counter.vhd
+
+   set_location_assignment PIN_AF14 -to CLOCK_50
+   set_location_assignment PIN_W17  -to HEX0[0]
+   set_location_assignment PIN_V18  -to HEX0[1]
+   set_location_assignment PIN_AG17 -to HEX0[2]
+   set_location_assignment PIN_AG16 -to HEX0[3]
+   set_location_assignment PIN_AH17 -to HEX0[4]
+   set_location_assignment PIN_AG18 -to HEX0[5]
+   set_location_assignment PIN_AH18 -to HEX0[6]
+   set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLOCK_50
+   set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to HEX0[*]
+   ```
+
+3. Syntetisera. Det tar ungefär en minut och ger `seg_counter.sof`. Quartus
+   skapar själv resten av projektfilerna. Varningar om drive strength och
+   antal processorer kan du ignorera.
+
+   ```sh
+   cd seg_counter
+   quartus_sh --flow compile seg_counter
+   ```
+
+4. Konvertera till `.rbf`, eftersom `openFPGALoader` inte läser `.sof`:
+
+   ```sh
+   quartus_cpf -c seg_counter.sof seg_counter.rbf
+   ```
+
+5. Anslut den vita USB-kabeln till **J13** och flasha kortet:
+
+   ```sh
+   openFPGALoader -c usb-blasterII seg_counter.rbf
+   ```
+
+   `HEX0` räknar nu från 0 till F, ett steg per sekund. Designen ligger kvar
+   tills strömmen bryts.
+
+</Steps>
+
+<Aside type="note" title="Device-nummer">
+  Kortet har `5CSXFC6D6F31C6`, utan det `N` på slutet som Terasics produktsida
+  anger. Kontrollera att rätt device står i din `.qsf`.
+</Aside>
+
+</details>
+
+### Kompilera på volton
+
+[Volton](/system/cpu-servrar/volton) kör NixOS med flakes. Där kan du köra
+Quartus och andra verktyg utan root och utan att installera något på din egen
+dator. Med en `flake.nix` i projektet kan du också låsa verktygens versioner, så
+att alla som bygger projektet får samma.
+
+Det gör volton till ett alternativ om du varken vill installera Quartus eller
+openFPGALoader på din egen dator och det inte finns någon arbetsstation i `~`
+som har dem. Då kompilerar du på volton och flashar kortet via HPS i stället,
+vilket kräver att kortet kör [vår image](#hps-och-vår-image).
+
+<details>
+<summary>Kompilera på volton och flasha kortet</summary>
+
+Andra servrar med Nix fungerar på samma sätt. Utanför Lysators nät når du volton
+som `volton.lysator.liu.se`, eller via en
+[SSH-config](/tjänster/cpu-servrar#ssh-config).
+
+<Steps>
+
+1. Kopiera projektmappen till volton. Volton monterar
+   [hemdisk](/tjänster/hemdisk), så om projektet redan ligger i din hemkatalog
+   på Lysator kan du hoppa över det här steget. Med `rsync` skickas bara
+   filer som ändrats om du upprepar steget.
+
+   ```sh
+   rsync -a seg_counter volton:
+   ```
+
+2. Logga in och starta ett skal med Quartus för Cyclone V:
+
+   ```sh
+   ssh volton
+   NIXPKGS_ALLOW_UNFREE=1 nix-shell -p 'quartus-prime-lite.override { supportedDevices = [ "Cyclone V" ]; withQuesta = false; }'
+   ```
+
+   Första gången laddas Quartus ner och installeras, vilket tar en stund. Volton
+   rensar automatiskt bort paket som inte används, så Quartus kan behöva laddas
+   ner igen senare.
+
+3. Begränsa antalet kärnor, annars använder Quartus alla. Öppna
+   `seg_counter.qsf` i en editor och lägg till raden:
+
+   ```tcl
+   set_global_assignment -name NUM_PARALLEL_PROCESSORS 8
+   ```
+
+4. Kompilera med `nice`, så att andra också kan arbeta på maskinen, och
+   konvertera till `.rbf`:
+
+   ```sh
+   cd seg_counter
+   nice quartus_sh --flow compile seg_counter
+   quartus_cpf -c seg_counter.sof seg_counter.rbf
+   ```
+
+5. Hämta `.rbf`-filen till din dator:
+
+   ```sh
+   rsync -a volton:seg_counter/seg_counter.rbf .
+   ```
+
+   Har du openFPGALoader flashar du kortet som vanligt:
+
+   ```sh
+   openFPGALoader -c usb-blasterII seg_counter.rbf
+   ```
+
+   Annars flashar du den från kortets Linux, antingen
+   [med SSH](#flasha-kortet-via-ssh) eller
+   [med USB-minne eller seriekonsol](#flasha-kortet-utan-nätverk-eller-verktyg).
+
+</Steps>
+
+</details>
+
+## HPS och vår image
+
+HPS är den andra halvan av chippet: en ARM Cortex-A9 med två kärnor och 1 GB
+DDR3 som kör Linux från SD-kortet. Med Linux på kortet kan du nå det över SSH,
+flasha FPGA:n utan USB-Blaster och låta program kommunicera med din design via
+[bryggor](#hps-och-fpga) (bridges) mellan HPS och FPGA.
+
+Vår image kör Linux 5.10 utan skrivbordsmiljö. Den är gjord för att du ska kunna
+flasha om FPGA:n utan att starta om kortet, även med designs som använder DDR3
+via FPGA-to-SDRAM. Dessutom är 256 MB av DDR3 reserverat åt FPGA:n. Imagen har
+SSH och stöd för wifi-donglar och USB-tethering. Källkoden finns i
+[`doc/yocto-de10/`](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/tree/main/doc/yocto-de10).
+
+### Starta kortet
+
+<Steps>
+
+1. Ladda ner
+   [imagen](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/hps/lysator-linux-5.10-console.wic)
+ och ta ut microSD-kortet från FPGA-kortet. Sätt sedan in microSD-kortet i den
+ medföljande USB-kortläsaren och anslut kortläsaren till datorns USB-port. Skriv
+ linux-imagen till SD-kortet (Ett tips, du kan alltid starta och boota för att
+ kontrollera om linux redan är installerat). Kontrollera med `lsblk`
+ vilken enhet SD-kortet är, eftersom `dd` skriver över allt på den. Om
+ SD-kortet till exempel visas som `sda1` enligt `lsblk` ska `sdX` i
+ kommandot nedan bytas ut mot `sda1`.
+
+   ```sh
+   sudo dd if=lysator-linux-5.10-console.wic of=/dev/sdX bs=4M conv=fsync status=progress
+   ```
+
+2. Ställ MSEL-switcharna (SW10) på `11111`, det vill säga alla på OFF. Med
+   switcharna och knapparna närmast dig sitter SW10 nere till höger. Övriga
+   lägen beskrivs i avsnitt 3.1 i manualen. Sätt i SD-kortet i
+   microSD-kortplatsen uppe till höger, koppla in 12 V-adaptern och slå på
+   kortet med den röda strömknappen.
+
+3. Koppla den svarta USB-kabeln (typ A till Mini-B) mellan din dator och **J4**,
+   ovanför kortplatsen. J4 är UART-to-USB, inte J13 som är USB-Blaster. Öppna
+   sedan seriekonsolen:
+
+   ```sh
+   picocom -b 115200 /dev/ttyUSB0
+   ```
+
+   Logga in som `root` med lösenordet `rootfpga`. Byt lösenord med `passwd`
+   innan kortet kopplas till ett nätverk.
+
+4. Från början har filsystemet bara ca 100 MB ledigt, oavsett hur stort
+   SD-kortet är. Utöka det så att det fyller hela kortet, och svara `y` när
+   skriptet frågar:
+
+   ```sh
+   /home/root/expand-rootfs.sh
+   ```
+
+</Steps>
+
+<Aside type="tip">
+  `cat /home/root/help.txt` på kortet visar fler kommandon.
+</Aside>
+
+### Anslut till nätverk
+
+Kortet har inget inbyggt wifi. För wifi behövs en USB-dongel med Realtek
+RTL8188GU, eller en som använder drivrutinen rtw88 (t.ex. RTL8822CU). USB-porten
+ger högst 500 mA, så dongeln kan behöva en USB-hubb med egen strömförsörjning.
+Med en dongel ansluter du via en mobil hotspot eller eduroam. Utan dongel kan du
+använda USB-tethering, eller Ethernet till en dedikerad arbetsstation om det
+finns någon.
+
+<Tabs>
+  <TabItem label="Mobil hotspot">
+    Det här är enklast. Slå på hotspot i telefonen och anslut både din dator och
+    kortet till den. Kör sedan på kortet:
+
+    ```sh
+    iwctl station wlan0 connect "<HOTSPOTNAMN>"
+    ip -4 addr show wlan0
+    ```
+
+    iwctl frågar efter lösenordet och sparar det, så att kortet ansluter
+    automatiskt nästa gång. Det andra kommandot visar kortets IP-adress.
+  </TabItem>
+  <TabItem label="Eduroam">
+    När iwd ansluter till eduroam kraschar kerneln på kortet. För eduroam
+    används därför wpa_supplicant, via vårt eget kommando `wifi-eduroam`.
+
+    Fyll i ditt LiU-ID och lösenord i `/etc/wpa_supplicant/eduroam.conf` med
+    `vi` eller `nano` (skapa filen om den saknas). Den ska se ut så här:
+
+    ```text title="/etc/wpa_supplicant/eduroam.conf"
+    ctrl_interface=/run/wpa_supplicant
+    update_config=1
+
+    network={
+        ssid="eduroam"
+        key_mgmt=WPA-EAP
+        eap=PEAP
+        identity="<LIU-ID>@liu.se"
+        password="<LÖSENORD>"
+        phase2="auth=MSCHAPV2"
+        ca_cert="/var/lib/iwd/output.pem"
+    }
+    ```
+
+    `output.pem` är rotcertifikatet för LiUs eduroam, tillhandahållet av LiU-IT:s
+    officiella helpdesk. Det ligger redan på kortet under `/var/lib/iwd/`.
+
+    Byt sedan till wpa_supplicant och kontrollera anslutningen. Gör det från
+    seriekonsolen, eftersom nätverket startas om och SSH-sessionen då bryts:
+
+    ```sh
+    wifi-eduroam
+    wpa_cli status
+    ```
+
+    `wifi-iwd` byter tillbaka till iwd, t.ex. för att använda en hotspot igen.
+    Kör även det från seriekonsolen.
+  </TabItem>
+  <TabItem label="USB-tethering">
+    Koppla telefonen till en av kortets USB-A-portar och slå på USB-tethering i
+    telefonen. Kortet får då automatiskt en adress på `usb0`:
+
+    ```sh
+    ip -4 addr show usb0
+    ```
+
+    Det fungerar med Android, men inte med iPhone som har iOS nyare än 18.
+
+    ```sh
+    ip -4 addr
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="caution" title="Kortet är delat">
+  Sparade wifi-lösenord ligger i klartext på SD-kortet. Kör `nuke-wifi-creds`
+  när du är klar. Kommandot raderar alla sparade wifi-lösenord, även
+  `eduroam.conf`.
+</Aside>
+
+### Flasha kortet via SSH
+
+Det enklaste vore en dedikerad arbetsstation som är kopplad till kortet med
+Ethernet. Tills en sådan finns fungerar anslutningarna ovan, så länge din
+dator når kortets IP-adress.
+
+Kopiera bitstreamen till kortet. Den måste vara en `.rbf`-fil och heta
+`fpga.rbf` på kortet:
+
+```sh
+scp design.rbf root@<KORTETS-IP>:/lib/firmware/fpga.rbf
+```
+
+Logga in med `ssh root@<KORTETS-IP>` och kör:
+
+```sh
+sh /root/fpga-soc-program-simple.sh
+```
+
+Skriptet sköter resten och skriver `Done. FPGA programmed` när det är klart. Du
+kan köra det igen med en ny `fpga.rbf` utan att starta om kortet.
+
+### Flasha kortet utan nätverk eller verktyg
+
+Som sista utväg kan du föra över `.rbf`-filen med ett USB-minne eller via
+seriekonsolen. Det är till för när det inte finns någon arbetsstation, du inte
+har [verktygen](#verktyg-på-din-dator) på din dator och bara vill prova kortet
+utan nätverk. Bitstreamen kompilerar du då på [volton](#kompilera-på-volton),
+där du får Quartus via Nix.
+
+#### Via USB-minne
+
+Det enklaste sättet utan nätverk. Minnet ska vara formaterat med FAT32 eller
+ext4. exFAT, som större minnen ofta har från början, fungerar inte.
+
+<details>
+<summary>Kopiera och flasha från USB-minnet</summary>
+
+<Steps>
+
+1. Kopiera `design.rbf` till USB-minnet på din dator och mata ut minnet.
+
+2. Sätt i minnet i en av kortets USB-A-portar. Se efter med `lsblk` vad det
+   heter, oftast `sda1`, och kopiera filen:
+
+   ```sh
+   mount /dev/sda1 /mnt
+   cp /mnt/design.rbf /lib/firmware/fpga.rbf
+   umount /mnt
+   ```
+
+3. Kör skriptet:
+
+   ```sh
+   sh /root/fpga-soc-program-simple.sh
+   ```
+
+</Steps>
+
+</details>
+
+#### Via seriekonsolen
+
+Kräver bara den svarta USB-kabeln, men är långsamt. Filen packas därför med
+gzip, och överföringen brukar ta några minuter.
+
+<details>
+<summary>Skicka och flasha via seriekonsolen</summary>
+
+Seriekonsolen klarar bara ungefär 11 kB/s, och en okomprimerad `.rbf` för det
+här chippet är alltid 7 MB, vilket skulle ta ungefär 14 minuter. Med gzip blir
+filen oftast under 2 MB, och överföringen brukar ta mindre än 4 minuter.
+
+<Steps>
+
+1. Packa och koda bitstreamen på din dator:
+
+   ```sh
+   gzip -c design.rbf | base64 > design.b64
+   ```
+
+2. Avsluta picocom om den är öppen: tryck <kbd>Ctrl</kbd>+<kbd>A</kbd> och
+   sedan <kbd>Ctrl</kbd>+<kbd>X</kbd>. Starta den i samma mapp som
+   `design.b64`, med `cat` som kommando för att skicka filer:
+
+   ```sh
+   picocom -b 115200 --send-cmd cat /dev/ttyUSB0
+   ```
+
+3. Logga in på kortet och kör:
+
+   ```sh
+   stty -echo; base64 -d | gunzip > /lib/firmware/fpga.rbf; stty echo
+   ```
+
+   Kortet väntar nu på filen. Det du skriver syns inte förrän överföringen är
+   klar.
+
+4. Tryck <kbd>Ctrl</kbd>+<kbd>A</kbd> och sedan <kbd>Ctrl</kbd>+<kbd>S</kbd>,
+   skriv `design.b64` och tryck Enter. När picocom skriver `exit status: 0` är
+   filen skickad. Tryck då <kbd>Ctrl</kbd>+<kbd>D</kbd>, så att kortet slutar
+   vänta.
+
+5. Skriver gunzip inget fel kom filen fram hel, annars skickar du den igen. Kör
+   sedan skriptet:
+
+   ```sh
+   sh /root/fpga-soc-program-simple.sh
+   ```
+
+</Steps>
+
+Går något fel avbryter du med <kbd>Ctrl</kbd>+<kbd>C</kbd>, två gånger om
+picocom fortfarande skickar. Skriv sedan `stty echo`, så att det du skriver
+syns igen.
+
+</details>
+
+## Jämfört med Terasics images
+
+De Linux-imager som tillhandahålls av kortets tillverkare, Terasic, beskrivs i
+kapitel 9 i manualen. Dessa skiljer sig från den image som vi använder på
+följande sätt.
+
+|                        | Vår image                                                        | Terasic Console                                                                | Terasic LXDE                                                     |
+| ---------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Distribution           | Poky 4.0 (Yocto)                                                 | Ångström v2014.12                                                              | Ubuntu 16.04                                                     |
+| Linux                  | 5.10                                                             | 4.5                                                                            | 4.5                                                              |
+| Storlek                | 371 MB                                                           | 1,6 GB                                                                         | 3,8 GB                                                           |
+| Byggd                  | 2026                                                             | 2017                                                                           | 2017                                                             |
+| Gränssnitt             | Seriekonsol (UART) och SSH                                       | Seriekonsol (UART) och SSH                                                     | Seriekonsol (UART), SSH och skrivbord på VGA-skärm               |
+| Inloggning             | `root`, lösenord `rootfpga`                                      | `root`, inget lösenord, även över SSH                                          | `root`, inget lösenord                                           |
+| MSEL                   | `11111`                                                          | Spelar ingen roll, `01010` för att flasha från Linux                           | `01010`                                                          |
+| FPGA vid start         | Flashas inte                                                     | Flashas med `soc_system.rbf` om den finns på FAT-partitionen                   | Flashas med Terasics design, som driver VGA-skärmen              |
+| Flasha om utan omstart | Ja, även designs som använder FPGA-to-SDRAM                      | Beskrivs inte, manualen laddar bara Terasics exempeldesign en gång efter start | Nej, byt `soc_system.rbf` på SD-kortet och starta om             |
+| Bryggorna armeras av   | U-Boot vid start, skripten efter flashning                       | U-Boot vid start, kerneln vid flashning från Linux                             | U-Boot vid start                                                 |
+| FPGA-to-SDRAM          | Armeras vid start och efter flashning, 256 MB av DDR3 reserverat | Armeras vid start, nämns inte i manualen, inget minne reserverat               | Armeras vid start, nämns inte i manualen, inget minne reserverat |
+| Wifi                   | RTL8188GU- och rtw88-donglar via iwd, eduroam via wpa_supplicant | Bara MT7601U-donglar, via wpa_supplicant                                       | Bara MT7601U-donglar, via NetworkManager                         |
+| Annat nätverk          | Ethernet och USB-tethering                                       | Ethernet                                                                       | Ethernet                                                         |
+| Programvara            | Python 3 och skript för FPGA och wifi                            | GCC, Python 2 och exempelkod                                                   | GNU-verktygskedja, Qt, OpenCV och ALSA                           |
+| Installera paket       | Nej, lägg till dem i Yocto-bygget och bygg om imagen             | opkg, men Ångströms paketserver finns inte längre                              | apt                                                              |
+
+En stor praktisk skillnad är att ladda om FPGA:n medan kortet kör. Vår image har
+skript för hot-reprogrammering: kopiera en `.rbf` till `/lib/firmware/fpga.rbf`
+och kör skriptet, som sköter DT-overlay, `applycfg` och att bryggor armeras i
+rätt ordning - även för designs som använder FPGA-to-SDRAM. På Terasics
+Ångström-image (Terasic Console) finns inga sådana skript; för att ladda en egen
+design efter start får du skriva till FPGA:s konfigurationsregister manuellt med
+[`devmem`](https://emlogic.no/2025/10/stop-using-dev-mem/) från userspace.
+`devmem` är praktiskt för labb och bring-up men avråds från i produktion: det
+kringgår kernelns isolering, kan krocka med drivrutiner och ett felaktigt anrop
+kan låsa hela systemet (deadlock). Det är både omständligt och riskabelt,
+eftersom ett felaktigt `devmem`-anrop enkelt kan hänga kortet så att det måste
+startas om.
+
+## HPS och FPGA
+
+HPS och FPGA kommunicerar via bryggor (bridges) i chippet:
+
+| Brygga                  | Riktning       | Används till                                                                                          | Teoretisk bandbredd |
+| ----------------------- | -------------- | ----------------------------------------------------------------------------------------------------- | ------------------- |
+| Lightweight HPS-to-FPGA | HPS till FPGA  | Register i din design. 32 bitar, adresser från `0xFF200000`.                                          | 400 MB/s            |
+| HPS-to-FPGA             | HPS till FPGA  | Större dataöverföringar. 32, 64 eller 128 bitar, adresser från `0xC0000000`.                          | ca 3 GB/s           |
+| FPGA-to-HPS             | FPGA till HPS  | FPGA:n når minne och kringutrustning på HPS. 32, 64 eller 128 bitar.                                  | ca 3 GB/s           |
+| FPGA-to-SDRAM           | FPGA till DDR3 | Snabbaste vägen till DDR3. FPGA:n läser och skriver direkt via minneskontrollern, upp till 256 bitar. | 3,2 GB/s totalt     |
+
+Bandbredden är bredden gånger klockfrekvensen på HPS-sidan av bryggan: 32
+bitar vid 100 MHz för Lightweight HPS-to-FPGA och 64 bitar vid 370 MHz för
+HPS-to-FPGA och FPGA-to-HPS. De bryggorna har separata kanaler för läsning och
+skrivning, så siffrorna gäller för läsning och skrivning var för sig.
+FPGA-to-SDRAM begränsas i stället av DDR3-minnet: 32 bitar vid 400 MHz med två
+överföringar per klockcykel. Där delar läsning och skrivning på 3,2 GB/s, och
+allt annat som använder DDR3 delar också på dem, både processorn och trafik via
+FPGA-to-HPS.
+
+Din design sätter också en gräns: bredden gånger klockan på FPGA-sidan. En
+64-bitars brygga vid 100 MHz klarar till exempel 800 MB/s. Vi har mätt 1,55 GB/s
+vid läsning över FPGA-to-SDRAM med 256 bitar vid 50 MHz, nästan hela de 1,6 GB/s
+som porten klarar vid den klockan. I praktiken blir det ofta lägre, särskilt när
+processorn läser eller skriver ett ord i taget.
+
+Bryggorna måste vara armerade, alltså släppta ur reset och inkopplade, innan
+de används.
+
+<Tabs>
+  <TabItem label="Vår image">
+
+U-Boot armerar alla bryggor med `u-boot.scr` på kortets FAT-partition, innan
+Linux startar. När FPGA:n har flashats måste FPGA-to-SDRAM-bryggan armeras igen,
+och det sköter skripten:
+
+- Flashar du via HPS gör `fpga-soc-program-simple.sh` det automatiskt.
+- Flashar du via JTAG kör du `sh /root/fpga-arm-bridges.sh` på kortet
+  efteråt.
+
+Kör aldrig `rmmod applycfg`. Då kan kerneln hänga sig nästa gång FPGA:n
+flashas, och bara en omstart med strömknappen hjälper. Detaljer finns i
+[`hps/README.md`](https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/blob/main/hps/README.md).
+
+Linux startar med `mem=768M` och använder bara de första 768 MB av DDR3. De
+sista 256 MB, från `0x30000000`, är lediga för din design via FPGA-to-SDRAM.
+
+  </TabItem>
+  <TabItem label="Terasics images">
+
+U-Boot armerar bryggorna vid varje start med `run bridge_enable_handoff` i
+`u-boot.scr` på kortets FAT-partition, enligt inställningarna i Terasics
+Quartus-projekt. LXDE-imagen flashar dessutom FPGA:n med `soc_system.rbf` från
+samma partition innan dess och kräver därför MSEL `01010`. Konsol-imagen gör
+likadant om du lägger en `soc_system.rbf` där och ställer MSEL på `01010`.
+
+På konsol-imagen kan FPGA:n också flashas från Linux med en device tree overlay.
+Avsnitt 9.2 i manualen visar det bara med Terasics exempeldesign, som redan
+ligger i `/lib/firmware`, och bara en gång efter start. Manualen nämner inte SSH
+och visar varken hur du för över en egen `.rbf` till kortet eller hur du byter
+till en annan design. Kerneln slår av alla fyra bryggorna medan FPGA:n flashas
+och slår på dem igen efteråt.
+
+Manualen nämner inte FPGA-to-SDRAM-bryggan alls, trots att Terasics design har
+en 256-bitars port till den. Linux använder hela DDR3, så inget minne är
+reserverat åt FPGA:n. Portinställningarna sätts bara av U-Boot vid start.
+
+  </TabItem>
+</Tabs>
+
+## Mer dokumentation
+
+<LinkCard
+  title="DE10-FPGA-repot"
+  description="Images, manualer, exempel och källkod för Yocto."
+  href="https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic"
+/>
+<LinkCard
+  title="hps/README.md"
+  description="Hur HPS och FPGA kommunicerar, i detalj."
+  href="https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/blob/main/hps/README.md"
+/>
+<LinkCard
+  title="DE10-Standard User Manual"
+  description="Terasics manual: pinnar, MSEL-lägen och images."
+  href="https://git.lysator.liu.se/bonte/fpga-de10-standard-terasic/-/raw/main/doc/manualer/DE10-Standard_User_manual.pdf"
+/>
