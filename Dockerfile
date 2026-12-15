@@ -11,7 +11,7 @@ COPY --exclude=httpd.conf . .
 RUN --mount=type=secret,id=NETBOX_TOKEN,env=NETBOX_TOKEN \
     npm run build
 
-FROM busybox:1-musl@sha256:85e6d0ef3fa63059514f71dd0fb0b8f0a99f01a509f25b3bfdfa0bb43a2e97e5 AS runner
+FROM busybox:1-musl@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c AS runner
 
 RUN addgroup -g 1001 -S abc && \
     adduser -u 1001 -S abc -G abc && \
