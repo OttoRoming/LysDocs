@@ -4,36 +4,49 @@ system:
   hostname: volton
   os: NixOS
   arch: x86_64
-  cpu: "2 × Intel Xeon E5-2695 v4"
-  ram: "128 GB DDR4"
+  cpu: "2 × Intel Xeon E5-2699 v4 (44c/88t)"
+  ram: "256 GB DDR4"
   admin: kacper
   namedAfter: Överste Volton från filmen Redline
   sshFingerprint: |
     -----BEGIN PGP SIGNED MESSAGE-----
     Hash: SHA512
     
-    256 SHA256:h6f1rgzUzZmrteHVETpuqdOP3tjqxSt9qs8VPtvkWV4 volton.lysator.liu.se (ED25519)
     4096 SHA256:t/YoqrdJ1IpBHYbXL4Ygxs5+Uj8iEPoBXR+J2x9RM+c volton.lysator.liu.se (RSA)
+    256 SHA256:h6f1rgzUzZmrteHVETpuqdOP3tjqxSt9qs8VPtvkWV4 volton.lysator.liu.se (ED25519)
+    512 SHA256:oXTCqOAETOqfdBfiOwWrPQVj63hGgD3Y3BapP+hWcLo volton.lysator.liu.se (MLDSA44-ED25519)
     
     -----BEGIN PGP SIGNATURE-----
     
-    iHUEARYKAB0WIQQ9+T3ryqmB+rPip/CH2iAd4C8UsQUCaQZ9jQAKCRCH2iAd4C8U
-    sWyFAP9RBpjAQzAVJH72rbSPCQzKVl+ZuGFZ/+wirP6BhmaubQD9Ec96cGjFfgtZ
-    0n3cLy4ksWpIP/JelSP68+1h7QbdvQU=
-    =/ie1
+    wr0EARYKAG8Fgms1dpkJEIfaIB3gLxSxRxQAAAAAAB4AIHNhbHRAbm90YXRpb25z
+    LnNlcXVvaWEtcGdwLm9yZ2LeTfuB2ftENjf1Zzj1kNUNAx3k3pGHCaDWyTSMszSN
+    FiEEPfk968qpgfqz4qfwh9ogHeAvFLEAAPNuAP9a0Ir2KfUE+ZKsTUVExSRGY8W0
+    rB/EZdYES4miQA2c4QEA4NVf8A9jr7Z1QLDgEbdMN46W2BuAO7VxN07oMQuGEAE=
+    =QQ3N
     -----END PGP SIGNATURE-----
 
   category: cpu-server
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 ## Användningsområden
 
-Speciellt lämplig för tunga, parallella jobb, såsom kompilering. Monterar
-[hemdisk](/tjänster/hemdisk) och mailkataloger samt det delade
-Lysator-filsystemet.
+Speciellt lämplig för tunga, parallella jobb, såsom kompilering.
+Monterar [hemdisk](/tjänster/hemdisk) och mailkataloger samt det delade
+Lysator-filsystemet. Scratch-disk på SSD ligger monterad under `/scratch`.
 
 [Apptainer](https://apptainer.org/) kan användas för att köra OCI-containers
 likt docker.
+
+<Aside type="caution" title="Scratch är volatil!">
+  `/scratch` är en delad arbetsyta, och _inte_ permanent lagring. Det kan därför
+  rensas vid behov. Vi kommer sträva mot att vara rimliga i hur vi gör detta,
+  men var medveten om att inget som sätts där är garanterat att ligga kvar i all
+  evighet. Spara därför undan ditt arbete till hemdisk om det är viktigt.
+
+  SSD:n är inte heller redundant, så en crash kan kommer döda all data på den.
+</Aside>
 
 ## Pakethantering
 
@@ -49,6 +62,10 @@ eller:
 ```bash
 nix shell nixpkgs#$PAKET
 ```
+
+<Aside type="tip" title="Kör inte nästlade skal">
+  Man kan be om flera paket samtidigt, exempelvis `nix-shell -p gcc openssl`
+</Aside>
 
 För att se vilka paket som finns, sök i nixpkgs på
 [search.nixos.org/packages](https://search.nixos.org/packages).
